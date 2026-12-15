@@ -470,7 +470,7 @@ async function loadCells(){if(!ocidTok){cells=[];$('cellList').innerHTML='';retu
   $('cellInfo').textContent=cells.length+' komórek z bazy OpenCellID w promieniu ≤5 km (limit 50 na zapytanie). Pozycje są estymowane z pomiarów użytkowników.';
   $('cellList').innerHTML=cells.slice(0,50).map(c=>{const k=c.mcc+'-'+String(c.mnc).padStart(2,'0');return`<tr><td>${esc(c.radio==='NR'?'5G NR':c.radio)}</td><td>${esc(k)}${PLMN[k]?' · '+PLMN[k]:''}</td><td>${esc(c.range)}</td><td>${c.d.toFixed(1)}</td></tr>`}).join('');
   if(map){mapLayers.cell.clearLayers();cells.forEach(c=>L.circleMarker([c.lat,c.lon],{radius:4,color:'#07101a',weight:1,fillColor:'#ff6fb5',fillOpacity:.8}).bindPopup(esc(c.radio)+' '+esc(c.mcc)+'-'+esc(c.mnc)).addTo(mapLayers.cell))}}
- catch(e){setSrc('OpenCellID','err',e.message);$('cellInfo').textContent='OpenCellID: '+e.message+' (sprawdź token / limity / CORS)'}}
+ catch(e){const m=/401|403/.test(e.message)?'token odrzucony (HTTP '+(e.message.match(/\d{3}/)||[''])[0]+') — wygeneruj nowy na opencellid.org i wpisz w ⚙ albo usuń token (warstwa jest opcjonalna)':e.message;setSrc('OpenCellID','err',m);$('cellInfo').textContent='OpenCellID: '+m}}
 
 /* ---------- pogoda radiowa ---------- */
 async function loadSpace(){setSrc('NOAA SWPC','wait','pobieranie…');let ok=0,errs=[];
@@ -626,8 +626,9 @@ function selectEu(id){euSel=id;plSel=null;uaSel=null;pickTile($('plMap'),null);p
  const sy=SYS.find(q=>q[0]===id);$('regDetail').innerHTML=h+(sy?'<br><span class="muted">System alarmowy: '+esc(sy[2])+' (szczegóły w sekcji „Oficjalne systemy alarmowe”)</span>':'')+tempTxt('eu',id);refreshGeo()}
 $('euGrid').addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t)selectEu(t.dataset.id)});
 function capTag(e,n){const t=e.getElementsByTagNameNS('*',n)[0];return t?t.textContent.trim():''}
+async function getTextCors(url){const tries=[url,'https://corsproxy.io/?url='+encodeURIComponent(url),'https://api.allorigins.win/raw?url='+encodeURIComponent(url)];let last;for(const u of tries){try{const t=await(await getR(u,20000)).text();if(t&&t.indexOf('<')>=0)return t;last=new Error('pusta odpowiedź')}catch(e){last=e}}throw last||new Error('brak odpowiedzi')}
 async function loadMeteo(){setSrc('MeteoAlarm','wait','pobieranie 8 krajów…');const out={};let okN=0,errs=[];
- await Promise.all(CTRY.map(async c=>{try{const tx=await(await getR('https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-'+c[2],25000)).text();const doc=new DOMParser().parseFromString(tx,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('niepoprawny XML');const w=[];
+ await Promise.all(CTRY.map(async c=>{try{const tx=await getTextCors('https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-'+c[2]);const doc=new DOMParser().parseFromString(tx,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('niepoprawny XML');const w=[];
   Array.from(doc.getElementsByTagNameNS('*','entry')).forEach(en=>{const sev=capTag(en,'severity'),lv={Moderate:1,Severe:2,Extreme:3}[sev]||0;if(!lv)return;const exp=capTag(en,'expires');if(exp&&new Date(exp)<Date.now())return;w.push({event:capTag(en,'event')||capTag(en,'title')||'ostrzeżenie',lv,area:capTag(en,'areaDesc')})});
   out[c[0]]={w,lv:Math.max(0,...w.map(x=>x.lv))};okN++}catch(e){out[c[0]]={err:e.message,w:[],lv:0};errs.push(c[1]+': '+e.message)}}));
  euData=out;setSrc('MeteoAlarm',okN?(errs.length?'err':'ok'):'err',okN+' z 8 krajów'+(errs.length?' · '+errs[0]:''));renderEu();$('euInfo').textContent=okN?$('euInfo').textContent:'Nie udało się pobrać ostrzeżeń MeteoAlarm: '+(errs[0]||'')+'. Sprawdź oficjalne serwisy meteo krajów.'}
@@ -662,8 +663,8 @@ function renderAlerts(list,meta){const st={};OBL.forEach(o=>st[o[0]]=alState(lis
  if(alPrev){OBL.forEach(o=>{if(alWatch!=='all'&&alWatch!==o[0])return;if(alWatch==='none')return;const was=alPrev[o[0]],now=st[o[0]].k;if(was!==now){const msg=now==='ok'?'Odwołano alarm: '+o[1]:'ALARM: '+o[1]+' – '+st[o[0]].txt;toast(msg);try{navigator.vibrate&&navigator.vibrate(now==='ok'?[100]:[300,150,300,150,300])}catch(e){}try{if(window.Notification&&Notification.permission==='granted')new Notification('ORBIT',{body:msg})}catch(e){}}})}
  alPrev={};OBL.forEach(o=>alPrev[o[0]]=st[o[0]].k)}
 async function loadAlerts(){if(!alTok)return;setSrc('alerts.in.ua','wait','pobieranie…');
- try{const r=await getR('https://api.alerts.in.ua/v1/alerts/active.json?token='+encodeURIComponent(alTok),20000);const j=await r.json();if(!j||!Array.isArray(j.alerts))throw new Error('nieoczekiwany format odpowiedzi');renderAlerts(j.alerts,j.meta);setSrc('alerts.in.ua','ok',j.alerts.length+' aktywnych alertów')}
- catch(e){setSrc('alerts.in.ua','err',e.message);$('alInfo').textContent='Nie udało się pobrać alertów: '+e.message+' (sprawdź token / limit zapytań). Użyj oficjalnych źródeł poniżej.'}}
+ try{let r;try{r=await getR('https://api.alerts.in.ua/v1/alerts/active.json?token='+encodeURIComponent(alTok),20000)}catch(e1){if(/HTTP 40[13]/.test(e1.message))throw e1;r=await getR('https://api.alerts.in.ua/v1/alerts/active.json',20000,{headers:{Authorization:'Bearer '+alTok}})}const j=await r.json();if(!j||!Array.isArray(j.alerts))throw new Error('nieoczekiwany format odpowiedzi');renderAlerts(j.alerts,j.meta);setSrc('alerts.in.ua','ok',j.alerts.length+' aktywnych alertów')}
+ catch(e){const m=/Failed to fetch|NetworkError|Load failed/i.test(e.message)?'przeglądarka zablokowała połączenie (brak zgody serwera na dostęp z tej strony / CORS albo blokada reklam) — użyj przycisku „Pełna mapa alarmów” poniżej':/HTTP 40[13]/.test(e.message)?'token odrzucony ('+e.message+') — wpisz go ponownie':e.message;setSrc('alerts.in.ua','err',m);$('alInfo').textContent='Nie udało się pobrać alertów: '+m+'.'}}
 function startAlerts(){clearInterval(alTimer);if(alTok){loadAlerts();alTimer=setInterval(()=>{if(!document.hidden)loadAlerts()},60000)}}
 $('alSave').onclick=()=>{alTok=$('alTok').value.trim();store.set('orbit.alTok',alTok);alPrev=null;startAlerts();toast(alTok?'Zapisano token':'Usunięto token')};
 $('alWatch').onchange=e=>{alWatch=e.target.value;store.set('orbit.alWatch',alWatch)};
