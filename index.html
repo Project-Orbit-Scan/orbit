@@ -116,6 +116,12 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
 
 <section id="t-sky" class="tab">
  <div class="panel">
+  <h3>Globus 3D · satelity na żywo</h3>
+  <canvas id="globe" style="touch-action:none;cursor:grab;background:#04080e"></canvas>
+  <div class="chips" style="margin-top:6px"><button id="gAuto" >⏸ Obrót</button><button id="gMe" >🎯 Na mnie</button><button id="gIn" >＋</button><button id="gOut" >－</button><label class="chip"><input type="checkbox" id="gTrack" checked>tor wybranego</label></div>
+  <div class="muted small" id="gInfo" style="margin-top:6px">Przeciągnij, aby obracać Ziemię; dwa palce lub ＋/－ = przybliżenie. Dotknij satelity, aby zobaczyć jego orbitę. Amber = nad Twoim horyzontem.</div>
+ </div>
+ <div class="panel">
   <h3>Niebo nad Tobą</h3>
   <canvas id="sky"></canvas>
   <div class="muted small" style="margin-top:6px">N u góry, środek = zenit, krawędź = horyzont. Dotknij punktu, aby wybrać satelitę. Widoczność geometryczna — teren i zabudowa nie są uwzględnione.</div>
@@ -321,7 +327,74 @@ async function loadGroup(force){
 function tick(force){const now=new Date();$('utc').textContent=now.toISOString().substr(11,8)+' UTC';if(document.hidden&&!force)return;if(!sats.length)return;const g=gmst(now);
  for(const s of sats){const p=eci(s,now);if(!p){s.ok=false;continue}const pe=ecf(p,g);s.g=geod(pe);s.l=look(pe);s.ok=true}
  vis=sats.filter(s=>s.ok&&s.l.el>0).sort((a,b)=>b.l.el-a.l.el);$('mVis').textContent=vis.length;
- if(cur==='sky'){drawSky();renderSkyList()}if(cur==='map')updateMapSats();updateLive()}
+ if(cur==='sky'){Globe.dirty();drawSky();renderSkyList()}if(cur==='map')updateMapSats();updateLive()}
+
+
+/* ---------- globus 3D (canvas, bez bibliotek) ---------- */
+const Globe=(()=>{const c=$('globe');let lon0=21*D2R,lat0=30*D2R,zoom=1,auto=true,dirty=true,land=null,pts=[],lastT=0,dragMoved=0;const ptr=new Map();let pinch0=0,zoom0=1;
+ const REK=6371;
+ async function loadLand(){const urls=['https://raw.githubusercontent.com/martynafford/natural-earth-geojson/master/110m/physical/ne_110m_land.json','https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json','https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson'];
+  setSrc('Kontury Ziemi','wait','pobieranie…');
+  for(const u of urls){try{const j=await(await getR(u,30000)).json();const rings=[];(j.features||[j]).forEach(f=>{const g=f.geometry;if(!g)return;const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];polys.forEach(pl=>pl.forEach(r=>{const st=r.length>1500?3:r.length>500?2:1;const o=[];for(let i=0;i<r.length;i+=st)o.push(r[i]);o.push(r[r.length-1]);rings.push(o)}))});if(rings.length>20){land=rings;dirty=true;setSrc('Kontury Ziemi','ok',rings.length+' obrysów');return}}catch(e){}}
+  setSrc('Kontury Ziemi','err','nie pobrano — globus bez kontynentów (siatka współrzędnych)')}
+ function proj(lat,lon,r){const cl=Math.cos(lat),sl=Math.sin(lat),dl=lon-lon0,cd=Math.cos(dl);return{x:r*cl*Math.sin(dl),y:r*(Math.cos(lat0)*sl-Math.sin(lat0)*cl*cd),z:r*(Math.sin(lat0)*sl+Math.cos(lat0)*cl*cd)}}
+ function draw(){dirty=false;const W=c.clientWidth;if(!W)return;const dpr=window.devicePixelRatio||1;if(c.width!==Math.round(W*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(W*dpr)}
+  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,W);const cx=W/2,cy=W/2,R=W*0.36*zoom;
+  const P=(lat,lon,r)=>{const q=proj(lat,lon,r||1);return{X:cx+R*q.x,Y:cy-R*q.y,z:q.z,x:q.x,y:q.y}};
+  // gwiazdy (stałe)
+  x.fillStyle='#5a6b7d';for(let i=0;i<60;i++){const a=(i*137.5)%W,b=(i*71.3+i*i*3.1)%W;x.fillRect(a,b,1,1)}
+  // atmosfera
+  const gl=x.createRadialGradient(cx,cy,R*0.98,cx,cy,R*1.12);gl.addColorStop(0,'rgba(83,216,232,.35)');gl.addColorStop(1,'rgba(83,216,232,0)');x.fillStyle=gl;x.beginPath();x.arc(cx,cy,R*1.12,0,7);x.fill();
+  // ocean z oświetleniem od Słońca
+  const now=new Date(),dn=(now/864e5+2440587.5-2451545),Ls=(280.46+0.9856474*dn)*D2R,gs=(357.528+0.9856003*dn)*D2R,lam=Ls+(1.915*Math.sin(gs)+0.02*Math.sin(2*gs))*D2R,eps=23.439*D2R;
+  const sdec=Math.asin(Math.sin(eps)*Math.sin(lam)),sra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)),slon=sra-gmst(now);const sp=proj(sdec,slon,1);
+  const og=x.createRadialGradient(cx+R*sp.x*0.55,cy-R*sp.y*0.55,R*0.1,cx,cy,R*1.05);og.addColorStop(0,'#1d5f8f');og.addColorStop(.55,'#0d3556');og.addColorStop(1,'#04111d');
+  x.fillStyle=og;x.beginPath();x.arc(cx,cy,R,0,7);x.fill();
+  x.save();x.beginPath();x.arc(cx,cy,R,0,7);x.clip();
+  // siatka
+  x.strokeStyle='rgba(160,200,230,.13)';x.lineWidth=1;
+  for(let la=-60;la<=60;la+=30){x.beginPath();let on=false;for(let lo=-180;lo<=180;lo+=5){const q=P(la*D2R,lo*D2R);if(q.z>=0){on?x.lineTo(q.X,q.Y):x.moveTo(q.X,q.Y);on=true}else on=false}x.stroke()}
+  for(let lo=-180;lo<180;lo+=30){x.beginPath();let on=false;for(let la=-90;la<=90;la+=5){const q=P(la*D2R,lo*D2R);if(q.z>=0){on?x.lineTo(q.X,q.Y):x.moveTo(q.X,q.Y);on=true}else on=false}x.stroke()}
+  // lądy
+  if(land){x.fillStyle='rgba(88,150,98,.85)';x.strokeStyle='rgba(200,235,210,.55)';x.lineWidth=.7;
+   for(const ring of land){let any=false;const path=[];for(const[lo,la]of ring){const q=proj(la*D2R,lo*D2R,1);if(q.z>=0)any=true;let X=q.x,Y=q.y;if(q.z<0){const m=Math.hypot(X,Y)||1;X/=m;Y/=m}path.push([cx+R*X,cy-R*Y])}
+    if(!any)continue;x.beginPath();path.forEach((a,i)=>i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1]));x.closePath();x.fill();x.stroke()}}
+  // noc: czapa sferyczna wokół punktu przeciwsłonecznego
+  {const pa=-sdec,la_=slon+Math.PI;x.fillStyle='rgba(2,6,14,.55)';x.beginPath();
+   for(let th=0;th<=360;th+=4){const t=th*D2R,la=Math.asin(Math.cos(pa)*Math.cos(t)),lo=la_+Math.atan2(Math.sin(t)*Math.cos(pa),-Math.sin(pa)*Math.sin(la));const q=proj(la,lo,1);let X=q.x,Y=q.y;if(q.z<0){const m=Math.hypot(X,Y)||1;X/=m;Y/=m}th?x.lineTo(cx+R*X,cy-R*Y):x.moveTo(cx+R*X,cy-R*Y)}
+   x.closePath();x.fill()}
+  x.restore();
+  x.strokeStyle='rgba(120,190,230,.5)';x.lineWidth=1.2;x.beginPath();x.arc(cx,cy,R,0,7);x.stroke();
+  // użytkownik
+  const me=P(obs.lat*D2R,obs.lon*D2R);if(me.z>0){x.fillStyle='#53d8e8';x.beginPath();x.arc(me.X,me.Y,4,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.arc(me.X,me.Y,8,0,7);x.stroke()}
+  // tor wybranego satelity
+  const vis_=q=>q.z>0||(q.x*q.x+q.y*q.y)>1;
+  if(sel&&sel.ok&&$('gTrack').checked){const t0=Date.now();x.lineWidth=1.6;let prev=null;
+   for(let m=-20;m<=110;m+=1){const d=new Date(t0+m*60000),pp=eci(sel,d);if(!pp){prev=null;continue}const ge=geod(ecf(pp,gmst(d)));const q=P(ge.lat*D2R,ge.lon*D2R,1+ge.alt/REK);
+    if(prev&&vis_(q)&&vis_(prev.q)){x.strokeStyle=m<0?'rgba(83,216,232,.28)':'rgba(83,216,232,.9)';x.beginPath();x.moveTo(prev.q.X,prev.q.Y);x.lineTo(q.X,q.Y);x.stroke()}prev={q}}}
+  // satelity
+  pts=[];const visSet=new Set(vis.map(s=>s.norad));const lab=sats.length<=15;
+  const list=sats.filter(s=>s.ok&&s.g);
+  for(const s of list){const q=P(s.g.lat*D2R,s.g.lon*D2R,1+s.g.alt/REK);if(!vis_(q))continue;const isSel=sel&&sel.norad===s.norad,up=visSet.has(s.norad);pts.push({s,X:q.X,Y:q.Y});
+   x.fillStyle=isSel?'#53d8e8':up?'#f4c66a':'#e7f0f8';x.globalAlpha=q.z<0?.55:1;x.beginPath();x.arc(q.X,q.Y,isSel?5.5:up?3.4:2.4,0,7);x.fill();x.globalAlpha=1;
+   if(isSel){x.strokeStyle='#53d8e8';x.lineWidth=1.3;x.beginPath();x.arc(q.X,q.Y,10,0,7);x.stroke()}
+   if(isSel||lab){x.fillStyle='#e7f0f8';x.font='11px system-ui';x.textAlign='left';x.fillText(s.name.slice(0,18),q.X+9,q.Y-8)}}
+  $('gInfo').dataset.n=list.length}
+ function loop(t){requestAnimationFrame(loop);if(cur!=='sky'||document.hidden)return;const dt=Math.min(100,t-lastT);lastT=t;if(auto&&!ptr.size){lon0-=dt*0.000012*(1/Math.max(.6,zoom))*57.3*D2R*0.55;dirty=true}if(dirty)draw()}
+ requestAnimationFrame(loop);
+ c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});dragMoved=0;if(ptr.size===2){const a=[...ptr.values()];pinch0=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);zoom0=zoom}c.style.cursor='grabbing'});
+ c.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;o.x=e.clientX;o.y=e.clientY;dragMoved+=Math.abs(dx)+Math.abs(dy);
+  if(ptr.size===1){const k=1/(c.clientWidth*0.36*zoom);lon0-=dx*k;lat0=Math.max(-1.45,Math.min(1.45,lat0+dy*k));dirty=true}
+  else if(ptr.size===2){const a=[...ptr.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0>0){zoom=Math.max(.6,Math.min(6,zoom0*d/pinch0));dirty=true}}});
+ const up=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);c.style.cursor='grab';
+  if(e.type==='pointerup'&&ptr.size===0&&dragMoved<6){const b=c.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top;let best=null,bd=22;for(const p of pts){const d=Math.hypot(p.X-px,p.Y-py);if(d<bd){bd=d;best=p.s}}if(best){selectSat(best);dirty=true}}};
+ c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+ c.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.6,Math.min(6,zoom*(e.deltaY<0?1.12:1/1.12)));dirty=true},{passive:false});
+ $('gAuto').onclick=()=>{auto=!auto;$('gAuto').textContent=auto?'⏸ Obrót':'▶ Obrót'};
+ $('gMe').onclick=()=>{lon0=obs.lon*D2R;lat0=obs.lat*D2R;dirty=true};$('gIn').onclick=()=>{zoom=Math.min(6,zoom*1.3);dirty=true};$('gOut').onclick=()=>{zoom=Math.max(.6,zoom/1.3);dirty=true};
+ $('gTrack').onchange=()=>{dirty=true};
+ loadLand();
+ return{dirty:()=>{dirty=true},focus:s=>{if(s&&s.g){lon0=s.g.lon*D2R;lat0=s.g.lat*D2R;dirty=true}}}})();
 
 let skyPts=[],lastKey='';
 function drawSky(){const c=$('sky'),W=c.clientWidth;if(!W)return;const dpr=window.devicePixelRatio||1;if(c.width!==Math.round(W*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(W*dpr)}
@@ -463,7 +536,7 @@ $('hlpList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]'
 const UA={'Волинська область':['Wołyń',0,0,50.75,25.33],'Рівненська область':['Równe',1,0,50.62,26.25],'Житомирська область':['Żytom.',2,0,50.25,28.66],'Чернігівська область':['Czernih.',3,0,51.49,31.29],'Сумська область':['Sumy',4,0,50.91,34.80],'Львівська область':['Lwów',0,1,49.84,24.03],'Тернопільська область':['Tarnopol',1,1,49.55,25.59],'Хмельницька область':['Chmiel.',2,1,49.42,26.98],'Київська область':['Kijów ob.',3,1,49.80,30.12],'Полтавська область':['Połtawa',4,1,49.59,34.55],'Харківська область':['Charków',5,1,49.99,36.23],'Закарпатська область':['Zakarp.',0,2,48.62,22.30],'Івано-Франківська область':['Iw.-Fr.',1,2,48.92,24.71],'Вінницька область':['Winnica',2,2,49.23,28.47],'м. Київ':['Kijów',3,2,50.45,30.52],'Черкаська область':['Czerkasy',4,2,49.44,32.06],'Дніпропетровська область':['Dniepr',5,2,48.46,35.05],'Луганська область':['Ługańsk',6,2,48.57,39.31],'Чернівецька область':['Czerniow.',1,3,48.29,25.94],'Кіровоградська область':['Kirowoh.',4,3,48.51,32.26],'Запорізька область':['Zaporoże',5,3,47.84,35.14],'Донецька область':['Donieck',6,3,48.00,37.80],'Одеська область':['Odessa',2,4,46.48,30.73],'Миколаївська область':['Mikoł.',3,4,46.97,32.00],'Херсонська область':['Chersoń',4,4,46.64,32.62],'Автономна Республіка Крим':['Krym',5,4,44.95,34.10],'м. Севастополь':['Sewast.',4,5,44.62,33.52]};
 const PLG={'32':['Zach.-pom.',0,0],'22':['Pomorskie',1,0],'28':['Warm.-maz.',2,0],'20':['Podlaskie',3,0],'08':['Lubuskie',0,1],'04':['Kuj.-pom.',1,1],'14':['Mazowieckie',2,1],'06':['Lubelskie',3,1],'02':['Dolnośl.',0,2],'30':['Wielkop.',1,2],'10':['Łódzkie',2,2],'26':['Święt.',3,2],'16':['Opolskie',1,3],'24':['Śląskie',2,3],'12':['Małop.',3,3],'18':['Podkarp.',3,4]};
 function carto(svg,items,w,h){const g=5;let mc=0,mr=0;items.forEach(i=>{mc=Math.max(mc,i.c);mr=Math.max(mr,i.r)});svg.setAttribute('viewBox',`0 0 ${(mc+1)*(w+g)-g} ${(mr+1)*(h+g)-g}`);
- svg.innerHTML=items.map(i=>`<g class="ct ${i.cls}" data-id="${esc(i.id)}" transform="translate(${i.c*(w+g)},${i.r*(h+g)})"><rect width="${w}" height="${h}" rx="9"/><text x="${w/2}" y="${i.t!=null?h/2-2:h/2+4}" text-anchor="middle">${esc(i.lab)}</text>${i.t!=null?`<text class="tt" x="${w/2}" y="${h/2+13}" text-anchor="middle">${esc(fmtT(i.t))}</text>`:''}</g>`).join('')}
+ svg.innerHTML=items.map(i=>`<g class="ct ${i.cls}" data-id="${esc(i.id)}" transform="translate(${i.c*(w+g)},${i.r*(h+g)})"><rect width="${w}" height="${h}" rx="9"/><text x="${w/2}" y="${i.t!=null?h/2-2:h/2+4}" text-anchor="middle">${esc(i.lab)}</text>${i.t!=null?`<text class="tt" x="${w/2}" y="${h/2+13}" text-anchor="middle">${esc(fmtDeg(i.t))}</text>`:''}</g>`).join('')}
 function pickTile(svg,id){svg.querySelectorAll('.ct').forEach(g=>g.classList.toggle('sel',g.dataset.id===id))}
 let uaStatus=null,plSel=null,uaSel=null;
 function plCls(k){if(!imWarn)return 'na';const lv=Math.max(0,...imWarn.filter(x=>x.w.has(k)).map(x=>x.lv||1));return lv>=3?'al':lv===2?'part':lv===1?'y':'ok'}
@@ -480,12 +553,12 @@ document.querySelectorAll('#layerChips input').forEach(cb=>cb.onchange=()=>{cons
 
 /* ---------- temperatury (Open-Meteo, stolice regionów) ---------- */
 const TEMP={};
-function fmtT(t){return (t<0?'−':'')+Math.abs(Math.round(t))+'°'}
+function fmtDeg(t){return (t<0?'−':'')+Math.abs(Math.round(t))+'°'}
 function tCol(t){return t<=-10?'#6aa8ff':t<0?'#53d8e8':t<10?'#9be2bc':t<20?'#f4c66a':t<28?'#ff9f43':'#ff6b6b'}
 function tempPoints(){const pts=[];WOJ.forEach(w=>pts.push(['pl:'+w[0],w[2],w[3]]));Object.entries(UA).forEach(([k,v])=>pts.push(['ua:'+k,v[3],v[4]]));CTRY.forEach(c=>pts.push(['eu:'+c[0],c[3],c[4]]));return pts}
-function tempTxt(kind,id){const t=TEMP[kind+':'+id];return t==null?'':'<br><span class="muted">Temperatura teraz: <b style="color:'+tCol(t)+'">'+fmtT(t)+'C</b> (stolica regionu, Open-Meteo)</span>'}
+function tempTxt(kind,id){const t=TEMP[kind+':'+id];return t==null?'':'<br><span class="muted">Temperatura teraz: <b style="color:'+tCol(t)+'">'+fmtDeg(t)+'C</b> (stolica regionu, Open-Meteo)</span>'}
 function renderTemps(){if(!window.L||!GEO.map)return;if(!GEO.temp){GEO.temp=L.layerGroup();if($('tempChip').checked)GEO.temp.addTo(GEO.map)}GEO.temp.clearLayers();
- for(const[k,t]of Object.entries(TEMP)){const pt=tempPoints().find(q=>q[0]===k);if(!pt)continue;L.marker([pt[1],pt[2]],{interactive:false,keyboard:false,icon:L.divIcon({className:'tmk',html:'<span style="--tc:'+tCol(t)+'">'+fmtT(t)+'</span>',iconSize:[34,16],iconAnchor:[17,8]})}).addTo(GEO.temp)}}
+ for(const[k,t]of Object.entries(TEMP)){const pt=tempPoints().find(q=>q[0]===k);if(!pt)continue;L.marker([pt[1],pt[2]],{interactive:false,keyboard:false,icon:L.divIcon({className:'tmk',html:'<span style="--tc:'+tCol(t)+'">'+fmtDeg(t)+'</span>',iconSize:[34,16],iconAnchor:[17,8]})}).addTo(GEO.temp)}}
 $('tempChip').onchange=e=>{if(!GEO.temp)return;e.target.checked?GEO.temp.addTo(GEO.map):GEO.map.removeLayer(GEO.temp)};
 async function loadTemps(){setSrc('Open-Meteo','wait','pobieranie temperatur…');const pts=tempPoints();
  try{const url='https://api.open-meteo.com/v1/forecast?latitude='+pts.map(p=>p[1].toFixed(2)).join(',')+'&longitude='+pts.map(p=>p[2].toFixed(2)).join(',')+'&current=temperature_2m';const j=await(await getR(url,25000)).json();const arr=Array.isArray(j)?j:[j];if(arr.length!==pts.length)throw new Error('odpowiedź ma '+arr.length+' z '+pts.length+' punktów');let n=0;
