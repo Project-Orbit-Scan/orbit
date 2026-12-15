@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1018">
+<title>PROJECT ORBIT — Live Console</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0a1018;--panel:#111c29;--line:#26384a;--muted:#91a4b8;--text:#e7f0f8;--cyan:#53d8e8;--green:#73d6a0;--amber:#f4c66a;--red:#ff8d8d;--violet:#c69bff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,Arial;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+header{padding:calc(12px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:18px;margin:0;letter-spacing:.08em}header small{color:var(--muted);font-size:11px}
+h3{font-size:14px;margin:0 0 8px}h4{font-size:12px;margin:14px 0 6px;color:#c9d8e6;text-transform:uppercase;letter-spacing:.05em}
+.hr{text-align:right;font-size:12px}
+main{padding:10px;max-width:1100px;margin:auto}
+.tab{display:none}.tab.active{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;min-width:0}
+.muted{color:var(--muted)}.small{font-size:12px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px}.metric b{font-size:18px;display:block}.metric span{color:var(--muted);font-size:11px}
+button,select,input{background:#1b2c3d;color:var(--text);border:1px solid #39536b;border-radius:7px;padding:9px 11px;font:inherit;min-width:0}
+button{cursor:pointer}button.primary{background:#124052;border-color:#24758a}
+input{width:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.row>input{flex:1 1 110px}
+label{color:var(--muted);font-size:12px;display:flex;gap:6px;align-items:center}
+details.cfg{margin:8px 10px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-width:1080px}
+details.cfg summary{cursor:pointer;font-weight:600}
+#map{height:56dvh;min-height:300px;border:1px solid var(--line);border-radius:10px;background:#07101a}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:8px 2px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+canvas{width:100%;display:block;background:#07101a;border:1px solid #1e3042;border-radius:6px}
+#sky{aspect-ratio:1;max-width:560px;margin:auto;touch-action:manipulation}
+#sScene{aspect-ratio:800/420}#sSpectrum{aspect-ratio:800/180}#sWaterfall{aspect-ratio:800/210}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500}
+tr.clk{cursor:pointer}tr.clk:active{background:#18304a}
+.pill{display:inline-block;padding:1px 8px;border-radius:20px;background:#1c3b35;color:#9be2bc;font-size:11px}
+.pill.err{background:#3d1d1d;color:var(--red)}.pill.wait{background:#3a3118;color:var(--amber)}.pill.demo{background:#3a3118;color:var(--amber)}
+.notice{border:1px solid #735b2c;background:#2a2417;color:#f4d99a;padding:9px 11px;border-radius:8px;margin-bottom:10px;font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tile{border:1px solid var(--line);border-radius:9px;padding:9px;background:#0d1722}.tile b{font-size:22px;display:block}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0d1722;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:1000}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:12px 2px;font-size:12px;color:var(--muted)}
+nav button.on{color:var(--cyan);box-shadow:inset 0 2px 0 var(--cyan)}
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b2c3d;border:1px solid var(--cyan);padding:8px 12px;border-radius:8px;z-index:2000;display:none;max-width:90vw;font-size:12px}
+footer{padding:6px 12px 14px;color:var(--muted);font-size:11px;max-width:1100px;margin:auto}
+.leaflet-container{font:inherit}.leaflet-popup-content{color:#10202e;font-size:12px}
+@media(min-width:900px){#t-sky.active{display:grid;grid-template-columns:1fr 1fr;gap:10px}#t-sky .panel{margin:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>PROJECT ORBIT</h1><small>PUBLICZNE DANE RADIOWE · v0.2</small></div>
+ <div class="hr"><div id="utc" class="muted">--:--:-- UTC</div><span class="pill wait" id="livePill">ŁADOWANIE</span></div>
+</header>
+
+<details class="cfg" id="cfg">
+ <summary>⚙ Lokalizacja i ustawienia <span id="obsTxt" class="muted small"></span></summary>
+ <div class="row"><input id="lat" inputmode="decimal" placeholder="szer. (lat)"><input id="lon" inputmode="decimal" placeholder="dł. (lon)"><button id="setObs">Ustaw</button><button id="gps">📍 GPS</button></div>
+ <div class="row"><label>Satelity <select id="grp"></select></label><label>Promień nadajników <select id="rad"><option value="5">5</option><option value="10" selected>10</option><option value="25">25</option></select> km</label></div>
+ <div class="row"><input id="ocid" type="password" autocomplete="off" placeholder="Token OpenCellID (opcjonalnie, darmowy)"><button id="ocidSave">Zapisz</button></div>
+ <div class="row"><button id="refresh" class="primary">Odśwież wszystkie dane</button></div>
+ <div class="muted small">Twoja pozycja zostaje w przeglądarce (localStorage). Do serwerów publicznych (Overpass, OpenCellID) wysyłany jest tylko prostokąt obszaru wokół niej.</div>
+</details>
+
+<main>
+<section id="t-map" class="tab active">
+ <div class="metrics">
+  <div class="metric"><b id="mVis">–</b><span>Satelity nad horyzontem</span></div>
+  <div class="metric"><b id="mMasts">–</b><span>Maszty w promieniu</span></div>
+  <div class="metric"><b id="mKp">–</b><span>Indeks Kp</span></div>
+  <div class="metric"><b id="mTle" style="font-size:14px">–</b><span>Źródło orbit</span></div>
+ </div>
+ <div id="map"></div>
+ <div class="legend">
+  <span><i class="dot" style="background:#53d8e8"></i>komórkowe</span><span><i class="dot" style="background:#73d6a0"></i>radio</span><span><i class="dot" style="background:#c69bff"></i>TV</span><span><i class="dot" style="background:#f4c66a"></i>radiolinie</span><span><i class="dot" style="background:#91a4b8"></i>inne</span><span><i class="dot" style="background:#fff"></i>satelita</span><span><i class="dot" style="background:#ff6fb5"></i>OpenCellID</span>
+ </div>
+ <div id="mapMsg" class="muted small"></div>
+</section>
+
+<section id="t-sky" class="tab">
+ <div class="panel">
+  <h3>Niebo nad Tobą</h3>
+  <canvas id="sky"></canvas>
+  <div class="muted small" style="margin-top:6px">N u góry, środek = zenit, krawędź = horyzont. Dotknij punktu, aby wybrać satelitę. Widoczność geometryczna — teren i zabudowa nie są uwzględnione.</div>
+  <h4>Nad horyzontem</h4>
+  <table><thead><tr><th>Nazwa</th><th>Az°</th><th>El°</th><th>Zasięg km</th></tr></thead><tbody id="skyList"></tbody></table>
+ </div>
+ <div class="panel" id="detail"><h3>Szczegóły satelity</h3><div class="muted">Wybierz satelitę z nieba, mapy lub listy.</div></div>
+</section>
+
+<section id="t-tx" class="tab">
+ <div class="panel">
+  <h3>Nadajniki i maszty w okolicy</h3>
+  <div class="muted small" id="txInfo">–</div>
+  <table><thead><tr><th>Rodzaj</th><th>Opis</th><th>km</th></tr></thead><tbody id="mastList"></tbody></table>
+ </div>
+ <div class="panel">
+  <h3>Stacje bazowe OpenCellID</h3>
+  <div class="muted small" id="cellInfo">Wpisz darmowy token w ustawieniach (⚙), aby zobaczyć komórki GSM/UMTS/LTE/5G NR z crowdsourcowanej bazy.</div>
+  <table><thead><tr><th>Typ</th><th>MCC-MNC</th><th>Zasięg m</th><th>km</th></tr></thead><tbody id="cellList"></tbody></table>
+ </div>
+</section>
+
+<section id="t-rad" class="tab">
+ <div class="panel">
+  <h3>Pogoda radiowa (NOAA SWPC)</h3>
+  <div class="tiles">
+   <div class="tile"><b id="rKp">–</b><span class="muted small">Kp (burze geomagn.)</span></div>
+   <div class="tile"><b id="rF107">–</b><span class="muted small">Strumień F10.7 sfu</span></div>
+   <div class="tile"><b id="rR">–</b><span class="muted small">R · zaniki radiowe</span></div>
+   <div class="tile"><b id="rS">–</b><span class="muted small">S · burze radiacyjne</span></div>
+   <div class="tile"><b id="rG">–</b><span class="muted small">G · burze geomagn.</span></div>
+   <div class="tile"><b id="rT" style="font-size:13px">–</b><span class="muted small">Aktualizacja</span></div>
+  </div>
+  <div class="muted small" id="rHint" style="margin-top:8px"></div>
+ </div>
+ <div class="panel">
+  <h3>Łącze tego urządzenia</h3>
+  <div id="devConn" class="small"></div>
+  <div class="muted small" style="margin-top:6px">Przeglądarka nie ujawnia ID komórki, pasma ani mocy sygnału. „4g” to klasa przepustowości, nie technologia radiowa — 5G NR nie da się tu wykryć.</div>
+ </div>
+ <div class="panel">
+  <h3>Stan źródeł danych</h3>
+  <table><tbody id="srcList"></tbody></table>
+ </div>
+</section>
+
+<section id="t-sim" class="tab">
+ <div class="notice"><b>DANE SYNTETYCZNE.</b> Ta zakładka to oryginalny symulator ORBIT v0.1. Widmo, waterfall i zdarzenia są sztuczne — nie pochodzą z odbiornika.</div>
+ <div class="row"><button class="primary" id="sToggle">Pauza</button><button id="sStep">Krok +1 s</button><button id="sReset">Reset</button>
+  <select id="sScenario"><option value="normal">Normalny ruch</option><option value="noisy">Podwyższony szum</option><option value="quiet">Niska aktywność</option></select><span class="muted" id="sClock">T+000 s</span></div>
+ <div class="metrics" style="grid-template-columns:repeat(2,1fr)"><div class="metric"><b id="sMEvents">0</b><span>Zdarzenia w sesji</span></div><div class="metric"><b id="sMStatus" style="color:var(--green)">OK</b><span>Stan symulatora</span></div></div>
+ <div class="panel"><h3>Scena testowa</h3><canvas id="sScene" width="800" height="420"></canvas></div>
+ <div class="panel"><h3>Zdarzenia syntetyczne</h3><table><thead><tr><th>ID</th><th>Typ</th><th>Pewność symulacji</th><th>Status</th></tr></thead><tbody id="sEvents"><tr><td colspan="4" class="muted">Oczekiwanie na zdarzenia…</td></tr></tbody></table></div>
+ <div class="panel"><h3>Widmo testowe</h3><canvas id="sSpectrum" width="800" height="180"></canvas></div>
+ <div class="panel"><h3>Waterfall</h3><canvas id="sWaterfall" width="800" height="210"></canvas></div>
+</section>
+</main>
+
+<footer>ORBIT v0.2 · wyłącznie publiczne dane (CelesTrak, SatNOGS, OpenStreetMap/Overpass, OpenCellID, NOAA SWPC). Aplikacja nie odbiera sygnałów RF i nie lokalizuje urządzeń ani osób. Dane z OSM i OpenCellID są niepełne i mogą być nieaktualne.</footer>
+
+<nav>
+ <button data-tab="map" class="on">Mapa</button><button data-tab="sky">Niebo</button><button data-tab="tx">Nadajniki</button><button data-tab="rad">Radio</button><button data-tab="sim">Symulator</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const D2R=Math.PI/180,R2D=180/Math.PI;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+let toastT;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',3500)}
+
+/* ---------- stan źródeł ---------- */
+const SRC={};
+function setSrc(id,state,msg){SRC[id]={state,msg,t:new Date()};$('srcList').innerHTML=Object.entries(SRC).map(([k,v])=>`<tr><td>${esc(k)}</td><td><span class="pill ${v.state==='ok'?'':v.state}">${v.state==='ok'?'OK':v.state==='err'?'BŁĄD':v.state==='demo'?'DEMO':'…'}</span></td><td class="muted">${esc(v.msg||'')}</td></tr>`).join('')}
+async function getR(url,ms,opts){const c=new AbortController();const to=setTimeout(()=>c.abort(),ms||20000);try{const r=await fetch(url,Object.assign({},opts,{signal:c.signal}));if(!r.ok)throw new Error('HTTP '+r.status);return r}finally{clearTimeout(to)}}
+
+/* ---------- geometria / orbity ---------- */
+const MU=398600.4418,RE=6378.137,J2=1.08263e-3;
+let O={lat:0,lon:0,x:0,y:0,z:0};
+function g2e(lat,lon,h){const f=1/298.257223563,e2=f*(2-f),s=Math.sin(lat),N=RE/Math.sqrt(1-e2*s*s);return{x:(N+h)*Math.cos(lat)*Math.cos(lon),y:(N+h)*Math.cos(lat)*Math.sin(lon),z:(N*(1-e2)+h)*s}}
+function gmst(d){const jd=d/864e5+2440587.5,T=(jd-2451545)/36525;let g=280.46061837+360.98564736629*(jd-2451545)+0.000387933*T*T;g=((g%360)+360)%360;return g*D2R}
+function ecf(p,g){const c=Math.cos(g),s=Math.sin(g);return{x:p.x*c+p.y*s,y:-p.x*s+p.y*c,z:p.z}}
+function geod(p){const f=1/298.257223563,e2=f*(2-f);const lon=Math.atan2(p.y,p.x),r=Math.hypot(p.x,p.y);let lat=Math.atan2(p.z,r*(1-e2)),h=0;for(let i=0;i<5;i++){const s=Math.sin(lat),N=RE/Math.sqrt(1-e2*s*s);h=r/Math.cos(lat)-N;lat=Math.atan2(p.z,r*(1-e2*N/(N+h)))}return{lat:lat*R2D,lon:lon*R2D,alt:h}}
+function look(pe){const dx=pe.x-O.x,dy=pe.y-O.y,dz=pe.z-O.z,sl=Math.sin(O.lat),cl=Math.cos(O.lat),so=Math.sin(O.lon),co=Math.cos(O.lon);const e=-so*dx+co*dy,n=-sl*co*dx-sl*so*dy+cl*dz,u=cl*co*dx+cl*so*dy+sl*dz,rg=Math.hypot(dx,dy,dz);return{az:(Math.atan2(e,n)*R2D+360)%360,el:Math.asin(u/rg)*R2D,rng:rg}}
+function parseEl(l1,l2){return{i:parseFloat(l2.substr(8,8))*D2R,raan:parseFloat(l2.substr(17,8))*D2R,e:parseFloat('0.'+l2.substr(26,7).trim()),argp:parseFloat(l2.substr(34,8))*D2R,M:parseFloat(l2.substr(43,8))*D2R,n:parseFloat(l2.substr(52,11))}}
+/* zapasowy propagator (2-body + sekularne J2) – używany tylko gdy nie załadowała się biblioteka SGP4 */
+function kepler(s,date){const k=s.k||(s.k=parseEl(s.l1,s.l2));const dt=(date-s.epoch)/1000,n0=k.n*2*Math.PI/86400,a=Math.cbrt(MU/(n0*n0)),p=a*(1-k.e*k.e),f=1.5*J2*(RE/p)**2,ci=Math.cos(k.i);
+ const raan=k.raan-f*n0*ci*dt,argp=k.argp+0.5*f*n0*(5*ci*ci-1)*dt,M=k.M+n0*(1+0.5*f*Math.sqrt(1-k.e*k.e)*(3*ci*ci-1))*dt;
+ let E=M;for(let i=0;i<12;i++)E=M+k.e*Math.sin(E);
+ const nu=2*Math.atan2(Math.sqrt(1+k.e)*Math.sin(E/2),Math.sqrt(1-k.e)*Math.cos(E/2)),r=a*(1-k.e*Math.cos(E)),x=r*Math.cos(nu),y=r*Math.sin(nu);
+ const x1=x*Math.cos(argp)-y*Math.sin(argp),y1=x*Math.sin(argp)+y*Math.cos(argp);
+ return{x:x1*Math.cos(raan)-y1*ci*Math.sin(raan),y:x1*Math.sin(raan)+y1*ci*Math.cos(raan),z:y1*Math.sin(k.i)}}
+function eci(s,d){if(s.rec){try{const pv=window.satellite.propagate(s.rec,d);if(!pv||!pv.position||typeof pv.position!=='object')return null;return pv.position}catch(e){return null}}return kepler(s,d)}
+function parseTLE(txt){const L=txt.split(/\r?\n/).map(s=>s.trimEnd()).filter(s=>s.length);const out=[];for(let i=0;i<L.length-1;i++){if(L[i].startsWith('1 ')&&L[i+1].startsWith('2 ')&&L[i].length>=69&&L[i+1].length>=69){const prev=i>0?L[i-1]:'';const name=(prev&&!prev.startsWith('1 ')&&!prev.startsWith('2 '))?prev.replace(/^0 /,'').trim():'NORAD '+L[i].substr(2,5).trim();const yy=parseInt(L[i].substr(18,2),10),day=parseFloat(L[i].substr(20,12));out.push({name,norad:parseInt(L[i].substr(2,5),10),l1:L[i],l2:L[i+1],epoch:Date.UTC(yy<57?2000+yy:1900+yy,0,1)+(day-1)*864e5});i++}}return out}
+function passes(s,hours,step){const out=[],t0=Date.now();let cur=null;for(let t=t0;t<=t0+hours*36e5;t+=step*1000){const d=new Date(t),p=eci(s,d);if(!p)continue;const l=look(ecf(p,gmst(d)));if(l.el>0){if(!cur)cur={aos:t,max:l.el,tmax:t,ongoing:t===t0};if(l.el>cur.max){cur.max=l.el;cur.tmax=t}cur.los=t}else if(cur){out.push(cur);cur=null}}if(cur)out.push(cur);return out}
+const DEMO_TLE=`ISS (ZARYA) [DEMO – stare elementy]
+1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927
+2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537`;
+
+/* ---------- stan aplikacji ---------- */
+const GROUPS=[['stations','Stacje kosmiczne (ISS…)'],['weather','Meteorologiczne'],['visual','100 najjaśniejszych'],['gps-ops','GPS'],['galileo','Galileo'],['glo-ops','GLONASS'],['beidou','BeiDou'],['amateur','Krótkofalarskie'],['science','Naukowe'],['starlink','Starlink (duży plik)']];
+let obs=store.get('orbit.obs',{lat:52.2297,lon:21.0122,name:'domyślnie: Warszawa'});
+let grp=store.get('orbit.grp','stations');
+let radius=store.get('orbit.rad',10);
+let ocidTok=store.get('orbit.ocid','');
+let sats=[],vis=[],sel=null,cur='map',masts=[],cells=[],map=null;
+const satMk=new Map();let mapLayers={};
+
+function setObs(lat,lon,name){lat=+lat;lon=+lon;if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('Niepoprawne współrzędne');return false}
+ obs={lat,lon,name:name||'ręcznie'};store.set('orbit.obs',obs);O.lat=lat*D2R;O.lon=lon*D2R;Object.assign(O,g2e(O.lat,O.lon,0.1));
+ $('lat').value=lat.toFixed(4);$('lon').value=lon.toFixed(4);$('obsTxt').textContent='· '+lat.toFixed(3)+', '+lon.toFixed(3)+' ('+obs.name+')';
+ if(map){map.setView([lat,lon],radius>=25?10:radius>=10?11:12);mapLayers.obs.setLatLng([lat,lon]);mapLayers.ring.setLatLng([lat,lon]).setRadius(radius*1000)}
+ if(sel)selectSat(sel,true);return true}
+
+/* ---------- satelity ---------- */
+async function loadGroup(force){
+ setSrc('CelesTrak','wait','pobieranie '+grp);let txt=null,from='';const key='orbit.tle.'+grp,cache=store.get(key,null);
+ if(cache&&!force&&Date.now()-cache.t<2*36e5){txt=cache.txt;from='cache'}
+ else{try{const r=await getR('https://celestrak.org/NORAD/elements/gp.php?GROUP='+encodeURIComponent(grp)+'&FORMAT=tle',30000);txt=await r.text();if(!parseTLE(txt).length)throw new Error('odpowiedź bez danych TLE: '+txt.slice(0,50));store.set(key,{t:Date.now(),txt});from='CelesTrak';setSrc('CelesTrak','ok',grp+' · '+parseTLE(txt).length+' obiektów')}
+  catch(e){if(cache){txt=cache.txt;from='cache (stare)';setSrc('CelesTrak','err',e.message+' — użyto zapisanych danych')}else{txt=DEMO_TLE;from='DEMO';setSrc('CelesTrak','demo',e.message+' — dane demonstracyjne (nieaktualne)')}}}
+ sats=parseTLE(txt);const hasSgp=!!(window.satellite&&window.satellite.twoline2satrec);
+ sats.forEach(s=>{if(hasSgp){try{s.rec=window.satellite.twoline2satrec(s.l1,s.l2)}catch(e){}}});
+ $('mTle').textContent=from+(hasSgp?' · SGP4':' · uproszczony');satMk.forEach(m=>mapLayers.sat&&mapLayers.sat.removeLayer(m));satMk.clear();
+ if(sats.length&&sats.length<=80&&sel==null&&from!=='DEMO'){}
+ sel=null;$('detail').innerHTML='<h3>Szczegóły satelity</h3><div class="muted">Wybierz satelitę z nieba, mapy lub listy.</div>';if(mapLayers.track)mapLayers.track.clearLayers();
+ const old=sats.length&&Date.now()-Math.max(...sats.map(s=>s.epoch))>30*864e5;
+ if(old)toast('Elementy orbit starsze niż 30 dni – pozycje będą niedokładne');
+ tick(true)}
+
+function tick(force){const now=new Date();$('utc').textContent=now.toISOString().substr(11,8)+' UTC';if(document.hidden&&!force)return;if(!sats.length)return;const g=gmst(now);
+ for(const s of sats){const p=eci(s,now);if(!p){s.ok=false;continue}const pe=ecf(p,g);s.g=geod(pe);s.l=look(pe);s.ok=true}
+ vis=sats.filter(s=>s.ok&&s.l.el>0).sort((a,b)=>b.l.el-a.l.el);$('mVis').textContent=vis.length;
+ if(cur==='sky'){drawSky();renderSkyList()}if(cur==='map')updateMapSats();updateLive()}
+
+let skyPts=[],lastKey='';
+function drawSky(){const c=$('sky'),W=c.clientWidth;if(!W)return;const dpr=window.devicePixelRatio||1;if(c.width!==Math.round(W*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(W*dpr)}
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,W);const cx=W/2,cy=W/2,R=W/2-20;x.font='12px system-ui';x.lineWidth=1;x.strokeStyle='#26384a';
+ [0,30,60].forEach(el=>{x.beginPath();x.arc(cx,cy,R*(90-el)/90,0,7);x.stroke()});x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
+ x.fillStyle='#91a4b8';x.textAlign='center';x.textBaseline='middle';x.fillText('N',cx,cy-R-10);x.fillText('S',cx,cy+R+10);x.fillText('E',cx+R+10,cy);x.fillText('W',cx-R-10,cy);x.fillText('30°',cx+4+R*60/90*0.7071,cy-R*60/90*0.7071);
+ skyPts=[];const label=vis.length<=12;
+ for(const s of vis){const r=R*(90-s.l.el)/90,th=s.l.az*D2R,px=cx+r*Math.sin(th),py=cy-r*Math.cos(th);skyPts.push({s,px,py});const isSel=sel&&sel.norad===s.norad;
+  x.fillStyle=isSel?'#53d8e8':'#f4c66a';x.beginPath();x.arc(px,py,isSel?6:4,0,7);x.fill();if(isSel){x.strokeStyle='#53d8e8';x.beginPath();x.arc(px,py,11,0,7);x.stroke()}
+  if(label||isSel){x.fillStyle='#e7f0f8';x.textAlign='left';x.fillText(s.name.slice(0,18),px+9,py-9)}}}
+$('sky').addEventListener('click',e=>{const b=e.target.getBoundingClientRect();const x=e.clientX-b.left,y=e.clientY-b.top;let best=null,bd=28;for(const p of skyPts){const d=Math.hypot(p.px-x,p.py-y);if(d<bd){bd=d;best=p.s}}if(best)selectSat(best)});
+function renderSkyList(){const top=vis.slice(0,40),key=top.map(s=>s.norad).join(',');const tb=$('skyList');
+ if(key!==lastKey){lastKey=key;tb.innerHTML=top.length?top.map(s=>`<tr class="clk" data-n="${s.norad}"><td>${esc(s.name)}</td><td></td><td></td><td></td></tr>`).join(''):'<tr><td colspan="4" class="muted">Żaden satelita z tej grupy nie jest teraz nad horyzontem.</td></tr>'}
+ if(top.length)top.forEach((s,i)=>{const r=tb.children[i];if(!r)return;r.children[1].textContent=s.l.az.toFixed(0);r.children[2].textContent=s.l.el.toFixed(1);r.children[3].textContent=s.l.rng.toFixed(0)})}
+$('skyList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-n]');if(!tr)return;const s=sats.find(q=>q.norad==tr.dataset.n);if(s)selectSat(s)});
+
+const txCache={};
+function fmtT(t){return new Date(t).toLocaleString('pl-PL',{weekday:'short',hour:'2-digit',minute:'2-digit'})}
+function selectSat(s,keepTx){sel=s;const ps=passes(s,24,30).slice(0,6);const age=Math.round((Date.now()-s.epoch)/864e5);
+ $('detail').innerHTML=`<h3>${esc(s.name)} <span class="muted small">NORAD ${s.norad}</span></h3><div id="dLive" class="small"></div>
+ <div class="small ${age>14?'':'muted'}" style="margin-top:6px">Epoka elementów: ${age} dni temu${age>14?' — <b style="color:var(--amber)">dokładność niska</b>':''}</div>
+ <h4>Najbliższe przeloty (24 h)</h4>${ps.length?`<table><thead><tr><th>Start</th><th>Czas</th><th>Maks. El°</th></tr></thead><tbody>${ps.map(p=>`<tr><td>${p.ongoing?'trwa teraz':fmtT(p.aos)}</td><td>${Math.max(1,Math.round((p.los-p.aos)/60000))} min</td><td>${p.max.toFixed(0)}</td></tr>`).join('')}</tbody></table>`:'<div class="muted small">Brak przelotów w ciągu 24 h.</div>'}
+ <h4>Znane nadajniki (SatNOGS DB)</h4><div id="dTx" class="small muted">ładowanie…</div>`;
+ updateLive();drawTrack();loadTx(s);if(cur==='sky')drawSky();if(!keepTx&&window.innerWidth<900&&cur==='sky')$('detail').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function updateLive(){const s=sel,el=$('dLive');if(!s||!el||!s.ok)return;el.innerHTML=`Az ${s.l.az.toFixed(1)}° · El ${s.l.el.toFixed(1)}° ${s.l.el>0?'<span class="pill">nad horyzontem</span>':'<span class="pill wait">poniżej</span>'}<br>Zasięg ${s.l.rng.toFixed(0)} km · Wysokość ${s.g.alt.toFixed(0)} km<br>Punkt pod satelitą: ${s.g.lat.toFixed(2)}°, ${s.g.lon.toFixed(2)}°`}
+async function loadTx(s){const box=()=>$('dTx');try{let j=txCache[s.norad];if(!j){const r=await getR('https://db.satnogs.org/api/transmitters/?satellite__norad_cat_id='+s.norad+'&format=json',20000);j=await r.json();txCache[s.norad]=j;setSrc('SatNOGS DB','ok','NORAD '+s.norad+' · '+j.length+' nadajników')}
+ if(!sel||sel.norad!==s.norad||!box())return;const a=j.filter(t=>t.downlink_low).sort((p,q)=>(q.alive?1:0)-(p.alive?1:0)).slice(0,12);
+ box().innerHTML=a.length?`<table><thead><tr><th>Opis</th><th>Downlink MHz</th><th>Tryb</th></tr></thead><tbody>${a.map(t=>`<tr><td>${esc(t.description||t.type||'')}${t.alive?'':' <span class="muted">(nieaktywny)</span>'}</td><td>${(t.downlink_low/1e6).toFixed(3)}</td><td>${esc(t.mode||'')}</td></tr>`).join('')}</tbody></table>`:'Brak wpisów w bazie SatNOGS dla tego obiektu.'}
+ catch(e){setSrc('SatNOGS DB','err',e.message);if(box())box().textContent='Nie udało się pobrać: '+e.message}}
+
+/* ---------- mapa ---------- */
+function drawTrack(){if(!map||!sel||!mapLayers.track)return;mapLayers.track.clearLayers();let seg=[],prev=null;const st={color:'#53d8e8',weight:2,opacity:.8};for(let m=0;m<=100;m++){const d=new Date(Date.now()+m*60000),p=eci(sel,d);if(!p)continue;const gd=geod(ecf(p,gmst(d)));if(prev!==null&&Math.abs(gd.lon-prev)>180){L.polyline(seg,st).addTo(mapLayers.track);seg=[]}seg.push([gd.lat,gd.lon]);prev=gd.lon}if(seg.length)L.polyline(seg,st).addTo(mapLayers.track)}
+function updateMapSats(){if(!map)return;const show=vis.slice(0,200);if(sel&&sel.ok&&!show.includes(sel))show.push(sel);const keep=new Set();
+ for(const s of show){keep.add(s.norad);const ll=[s.g.lat,s.g.lon];let m=satMk.get(s.norad);if(!m){m=L.circleMarker(ll,{radius:6,color:'#10202e',weight:1,fillColor:'#fff',fillOpacity:.95}).addTo(mapLayers.sat);m.bindTooltip(s.name);m.on('click',()=>selectSat(s));satMk.set(s.norad,m)}else m.setLatLng(ll)}
+ for(const [k,m] of satMk)if(!keep.has(k)){mapLayers.sat.removeLayer(m);satMk.delete(k)}}
+const TCOL={mobile:'#53d8e8',radio:'#73d6a0',tv:'#c69bff',mw:'#f4c66a',other:'#91a4b8'},TNAME={mobile:'komórkowy',radio:'radio',tv:'TV',mw:'radiolinia',other:'inny'};
+const km=(la1,lo1,la2,lo2)=>{const a=Math.sin((la2-la1)*D2R/2)**2+Math.cos(la1*D2R)*Math.cos(la2*D2R)*Math.sin((lo2-lo1)*D2R/2)**2;return 12742*Math.asin(Math.sqrt(a))};
+function classify(tg){const types=[],techs=[];for(const k in tg){if(tg[k]==='yes'){const m=k.match(/(gsm|umts|lte|5g|\bnr\b)/i);if(m&&!techs.includes(m[1].toUpperCase()))techs.push(m[1].toUpperCase())}}
+ if(tg['communication:mobile_phone']==='yes'||techs.length)types.push('mobile');if(tg['communication:radio']==='yes')types.push('radio');if(tg['communication:television']==='yes')types.push('tv');if(tg['communication:microwave']==='yes')types.push('mw');if(!types.length)types.push('other');return{types,techs}}
+async function loadMasts(){setSrc('OSM Overpass','wait','pobieranie…');const dLat=radius/111,dLon=radius/(111*Math.max(.2,Math.cos(obs.lat*D2R)));const b=[obs.lat-dLat,obs.lon-dLon,obs.lat+dLat,obs.lon+dLon].map(v=>v.toFixed(5)).join(',');
+ const q=`[out:json][timeout:25];(nwr["communication:mobile_phone"="yes"](${b});nwr["communication:radio"="yes"](${b});nwr["communication:television"="yes"](${b});nwr["communication:microwave"="yes"](${b});nwr["tower:type"="communication"](${b}););out center tags 600;`;
+ let j=null,err='';for(const host of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const r=await getR(host+'?data='+encodeURIComponent(q),30000);j=await r.json();setSrc('OSM Overpass','ok',new URL(host).hostname+' · '+j.elements.length+' obiektów');break}catch(e){err=e.message}}
+ if(!j){setSrc('OSM Overpass','err',err);$('txInfo').textContent='Nie udało się pobrać danych (Overpass): '+err;return}
+ masts=j.elements.map(el=>{const tg=el.tags||{},lat=el.lat??(el.center&&el.center.lat),lon=el.lon??(el.center&&el.center.lon);if(lat==null)return null;const c=classify(tg);return{id:el.type+'/'+el.id,lat,lon,tg,types:c.types,techs:c.techs,d:km(obs.lat,obs.lon,lat,lon)}}).filter(Boolean).sort((a,b)=>a.d-b.d);
+ renderMasts()}
+function mastDesc(m){const t=m.tg;return [t.name,t.operator||t.network,t.ref].filter(Boolean).join(' · ')||'(bez opisu)'}
+function renderMasts(){const n=masts.length;$('mMasts').textContent=n;const cnt={};masts.forEach(m=>m.types.forEach(t=>cnt[t]=(cnt[t]||0)+1));
+ $('txInfo').textContent=`${n} obiektów w promieniu ${radius} km (OpenStreetMap): `+Object.entries(cnt).map(([k,v])=>TNAME[k]+' '+v).join(', ')+'. Dane społecznościowe — nie jest to pełny rejestr operatorów.';
+ $('mastList').innerHTML=masts.slice(0,60).map((m,i)=>`<tr class="clk" data-i="${i}"><td>${m.types.map(t=>`<span class="dot" style="background:${TCOL[t]}"></span>${TNAME[t]}`).join('<br>')}</td><td>${esc(mastDesc(m))}${m.techs.length?'<br><span class="muted">'+esc(m.techs.join(' / '))+'</span>':''}</td><td>${m.d.toFixed(1)}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">Brak wyników.</td></tr>';
+ if(!map)return;mapLayers.mast.clearLayers();masts.forEach(m=>{const mk=L.circleMarker([m.lat,m.lon],{radius:5,color:'#07101a',weight:1,fillColor:TCOL[m.types[0]],fillOpacity:.9}).addTo(mapLayers.mast);
+  mk.bindPopup(`<b>${esc(TNAME[m.types[0]])}</b><br>${esc(mastDesc(m))}${m.techs.length?'<br>'+esc(m.techs.join(' / ')):''}<br>${m.d.toFixed(1)} km<br><a href="https://www.openstreetmap.org/${esc(m.id)}" target="_blank" rel="noopener">OSM ${esc(m.id)}</a>`);m.mk=mk})}
+$('mastList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||!map)return;const m=masts[+tr.dataset.i];showTab('map');setTimeout(()=>{map.setView([m.lat,m.lon],15);if(m.mk)m.mk.openPopup()},80)});
+
+const PLMN={'260-01':'Plus','260-02':'T-Mobile','260-03':'Orange','260-06':'Play'};
+async function loadCells(){if(!ocidTok){cells=[];$('cellList').innerHTML='';return}setSrc('OpenCellID','wait','pobieranie…');
+ const dLat=Math.min(radius,5)/111,dLon=Math.min(radius,5)/(111*Math.max(.2,Math.cos(obs.lat*D2R)));const bb=[obs.lat-dLat,obs.lon-dLon,obs.lat+dLat,obs.lon+dLon].map(v=>v.toFixed(5)).join(',');
+ try{const r=await getR('https://opencellid.org/cell/getInArea?key='+encodeURIComponent(ocidTok)+'&BBOX='+bb+'&format=json&limit=50',25000);const j=await r.json();if(j.error)throw new Error(j.error);const arr=j.cells||[];
+  cells=arr.map(c=>({radio:c.radio,mcc:c.mcc,mnc:c.mnc??c.net,lat:+c.lat,lon:+c.lon,range:c.range,d:km(obs.lat,obs.lon,+c.lat,+c.lon)})).filter(c=>isFinite(c.lat)).sort((a,b)=>a.d-b.d);setSrc('OpenCellID','ok',cells.length+' komórek (maks. 50, obszar ≤5 km)');
+  $('cellInfo').textContent=cells.length+' komórek z bazy OpenCellID w promieniu ≤5 km (limit 50 na zapytanie). Pozycje są estymowane z pomiarów użytkowników.';
+  $('cellList').innerHTML=cells.slice(0,50).map(c=>{const k=c.mcc+'-'+String(c.mnc).padStart(2,'0');return`<tr><td>${esc(c.radio==='NR'?'5G NR':c.radio)}</td><td>${esc(k)}${PLMN[k]?' · '+PLMN[k]:''}</td><td>${esc(c.range)}</td><td>${c.d.toFixed(1)}</td></tr>`}).join('');
+  if(map){mapLayers.cell.clearLayers();cells.forEach(c=>L.circleMarker([c.lat,c.lon],{radius:4,color:'#07101a',weight:1,fillColor:'#ff6fb5',fillOpacity:.8}).bindPopup(esc(c.radio)+' '+esc(c.mcc)+'-'+esc(c.mnc)).addTo(mapLayers.cell))}}
+ catch(e){setSrc('OpenCellID','err',e.message);$('cellInfo').textContent='OpenCellID: '+e.message+' (sprawdź token / limity / CORS)'}}
+
+/* ---------- pogoda radiowa ---------- */
+async function loadSpace(){setSrc('NOAA SWPC','wait','pobieranie…');let ok=0,errs=[];
+ try{const j=await(await getR('https://services.swpc.noaa.gov/products/noaa-scales.json',15000)).json();const c=j['0']||j[Object.keys(j)[0]];['R','S','G'].forEach(k=>{$('r'+k).textContent=c[k]?k+c[k].Scale:'–'});$('rT').textContent=(c.DateStamp||'')+' '+(c.TimeStamp||'')+' UTC';ok++}catch(e){errs.push('scales: '+e.message)}
+ try{const j=await(await getR('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json',15000)).json();const last=j[j.length-1];const kp=Array.isArray(last)?parseFloat(last[1]):parseFloat(last.Kp??last.kp_index);if(isFinite(kp)){$('rKp').textContent=kp.toFixed(1);$('mKp').textContent=kp.toFixed(1);ok++}}catch(e){errs.push('Kp: '+e.message)}
+ try{const j=await(await getR('https://services.swpc.noaa.gov/products/summary/10cm-flux.json',15000)).json();$('rF107').textContent=j.Flux;ok++}catch(e){errs.push('F10.7: '+e.message)}
+ setSrc('NOAA SWPC',ok===3?'ok':ok?'err':'err',ok===3?'Kp, F10.7, skale R/S/G':errs.join(' | '));
+ const kp=parseFloat($('rKp').textContent);$('rHint').textContent=isFinite(kp)?(kp>=5?'Burza geomagnetyczna – możliwe zakłócenia HF i GNSS na wysokich szerokościach.':kp>=4?'Podwyższona aktywność geomagnetyczna.':'Warunki geomagnetyczne spokojne.')+' Wyższy strumień F10.7 zwykle oznacza lepszą jonosferę dla HF.':''}
+function devConn(){const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;$('devConn').innerHTML=c?`Typ: <b>${esc(c.type||'n/d')}</b> · klasa: <b>${esc(c.effectiveType||'n/d')}</b> · downlink: <b>${esc(c.downlink??'n/d')} Mb/s</b> · RTT: <b>${esc(c.rtt??'n/d')} ms</b>${c.saveData?' · tryb oszczędzania':''}`:'Ta przeglądarka nie udostępnia Network Information API (np. Safari/iOS).'}
+
+/* ---------- UI ---------- */
+function showTab(t){cur=t;document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.id==='t-'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='map'&&map)setTimeout(()=>{map.invalidateSize();updateMapSats()},50);if(t==='sky'){lastKey='';setTimeout(()=>{drawSky();renderSkyList()},30)}if(t==='sim')Sim.show();else Sim.hide();window.scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('grp').innerHTML=GROUPS.map(g=>`<option value="${g[0]}">${g[1]}</option>`).join('');$('grp').value=grp;$('rad').value=String(radius);
+$('grp').onchange=e=>{grp=e.target.value;store.set('orbit.grp',grp);loadGroup(false)};
+$('rad').onchange=e=>{radius=+e.target.value;store.set('orbit.rad',radius);if(map){mapLayers.ring.setRadius(radius*1000);map.setView([obs.lat,obs.lon],radius>=25?10:radius>=10?11:12)}loadMasts();loadCells()};
+$('setObs').onclick=()=>{if(setObs($('lat').value.replace(',','.'),$('lon').value.replace(',','.'),'ręcznie')){loadMasts();loadCells();tick(true)}};
+$('gps').onclick=()=>{if(!navigator.geolocation){toast('Brak geolokalizacji w tej przeglądarce');return}toast('Pobieram pozycję…');navigator.geolocation.getCurrentPosition(p=>{setObs(p.coords.latitude,p.coords.longitude,'GPS ±'+Math.round(p.coords.accuracy)+' m');loadMasts();loadCells();tick(true)},e=>toast('GPS: '+e.message+' (wymaga HTTPS i zgody)'),{timeout:15000,maximumAge:60000})};
+$('ocid').value=ocidTok;$('ocidSave').onclick=()=>{ocidTok=$('ocid').value.trim();store.set('orbit.ocid',ocidTok);loadCells()};
+$('refresh').onclick=()=>{loadGroup(true);loadMasts();loadCells();loadSpace();toast('Odświeżam dane…')};
+
+/* ---------- symulator (oryginalny v0.1, dane syntetyczne) ---------- */
+const Sim=(()=>{const scene=$('sScene'),sc=scene.getContext('2d'),sp=$('sSpectrum'),pc=sp.getContext('2d'),wf=$('sWaterfall'),wc=wf.getContext('2d');
+ let t=0,run=true,vis=false,events=0,rows=[],lastEvent=-99,scenario='normal',timer=null;
+ const objects=[{id:'S-01',x:.22,y:.30,vx:.0015,vy:.0008},{id:'S-02',x:.72,y:.63,vx:-.0011,vy:.0006},{id:'S-03',x:.45,y:.78,vx:.0007,vy:-.0010}];const init=[[.22,.30],[.72,.63],[.45,.78]];
+ function drawScene(){const w=scene.width,h=scene.height;sc.clearRect(0,0,w,h);sc.font='13px system-ui';sc.strokeStyle='#1b3042';sc.lineWidth=1;
+  for(let x=0;x<=w;x+=50){sc.beginPath();sc.moveTo(x,0);sc.lineTo(x,h);sc.stroke()}for(let y=0;y<=h;y+=50){sc.beginPath();sc.moveTo(0,y);sc.lineTo(w,y);sc.stroke()}
+  sc.strokeStyle='#416174';sc.setLineDash([5,6]);sc.beginPath();sc.arc(w/2,h/2,125,0,Math.PI*2);sc.stroke();sc.beginPath();sc.arc(w/2,h/2,245,0,Math.PI*2);sc.stroke();sc.setLineDash([]);
+  sc.fillStyle='#53d8e8';sc.beginPath();sc.arc(w/2,h/2,5,0,Math.PI*2);sc.fill();sc.fillStyle='#91a4b8';sc.fillText('STACJA TESTOWA',w/2+12,h/2-9);
+  objects.forEach((o,i)=>{const x=o.x*w,y=o.y*h;sc.strokeStyle='rgba(244,198,106,.55)';sc.beginPath();sc.arc(x,y,18,0,Math.PI*2);sc.stroke();sc.fillStyle=['#73d6a0','#f4c66a','#c69bff'][i];sc.beginPath();sc.arc(x,y,5,0,Math.PI*2);sc.fill();sc.fillStyle='#e7f0f8';sc.fillText(o.id,x+10,y-10)});
+  sc.fillStyle='#91a4b8';sc.fillText('UKŁAD UMOWNY · NIE W SKALI · SYNTETYCZNE',12,h-12)}
+ function spectrum(){const w=sp.width,h=sp.height;pc.clearRect(0,0,w,h);pc.strokeStyle='#1b3042';for(let y=20;y<h;y+=35){pc.beginPath();pc.moveTo(0,y);pc.lineTo(w,y);pc.stroke()}
+  const noise=scenario==='noisy'?22:scenario==='quiet'?5:10;pc.beginPath();for(let x=0;x<w;x++){let val=35+Math.random()*noise+Math.sin(x*.035+t*.08)*8;for(let k=0;k<4;k++)val+=Math.max(0,55*Math.exp(-Math.pow((x-(120+k*175+Math.sin(t*.04+k)*25))/13,2)));const y=h-Math.min(h-8,val);x?pc.lineTo(x,y):pc.moveTo(x,y)}pc.strokeStyle='#53d8e8';pc.lineWidth=2;pc.stroke();pc.fillStyle='#91a4b8';pc.font='13px system-ui';pc.fillText('częstotliwość względna → (syntetyczne)',10,14)}
+ function waterfall(){const w=wf.width,h=wf.height;wc.drawImage(wf,0,0,w,h-2,0,2,w,h-2);const img=wc.createImageData(w,1);for(let x=0;x<w;x++){let v=Math.random()*(scenario==='noisy'?100:45);for(let k=0;k<4;k++)v+=Math.max(0,160*Math.exp(-Math.pow((x-(120+k*175+Math.sin(t*.04+k)*25))/15,2)));const q=Math.min(255,v);img.data[x*4]=Math.floor(q*.22);img.data[x*4+1]=Math.floor(q*.65);img.data[x*4+2]=Math.floor(90+q*.55);img.data[x*4+3]=255}wc.putImageData(img,0,0)}
+ function addEvent(){if(t-lastEvent<5)return;lastEvent=t;events++;const types=['zmiana poziomu','impuls syntetyczny','odchylenie tła','sygnał okresowy'];const type=types[Math.floor(Math.random()*types.length)];const confidence=(72+Math.random()*25).toFixed(1)+'%';rows.unshift({id:'EV-'+String(events).padStart(3,'0'),type,confidence});rows=rows.slice(0,8);$('sEvents').innerHTML=rows.map(e=>`<tr><td>${e.id}</td><td>${e.type}</td><td>${e.confidence}</td><td><span class="pill">Test</span></td></tr>`).join('');$('sMEvents').textContent=events}
+ function tick(){t++;objects.forEach(o=>{o.x+=o.vx;o.y+=o.vy;if(o.x<.08||o.x>.92)o.vx*=-1;if(o.y<.08||o.y>.92)o.vy*=-1});if(scenario!=='quiet'&&Math.random()<(scenario==='noisy'?.55:.32))addEvent();drawScene();spectrum();waterfall();$('sClock').textContent='T+'+String(t).padStart(3,'0')+' s'}
+ function loop(){clearTimeout(timer);if(!run||!vis)return;tick();timer=setTimeout(loop,1000)}
+ $('sToggle').onclick=()=>{run=!run;$('sToggle').textContent=run?'Pauza':'Wznów';if(run)loop();else clearTimeout(timer)};
+ $('sStep').onclick=()=>{run=false;clearTimeout(timer);$('sToggle').textContent='Wznów';tick()};
+ $('sReset').onclick=()=>{run=false;clearTimeout(timer);t=0;events=0;lastEvent=-99;rows=[];objects.forEach((o,i)=>{o.x=init[i][0];o.y=init[i][1]});$('sMEvents').textContent='0';$('sEvents').innerHTML='<tr><td colspan="4" class="muted">Oczekiwanie na zdarzenia…</td></tr>';$('sClock').textContent='T+000 s';$('sToggle').textContent='Wznów';drawScene();spectrum();wc.clearRect(0,0,wf.width,wf.height)};
+ $('sScenario').onchange=e=>{scenario=e.target.value;$('sMStatus').textContent=scenario==='noisy'?'NOISY':'OK'};
+ return{show(){vis=true;drawScene();spectrum();loop()},hide(){vis=false;clearTimeout(timer)}}})();
+
+/* ---------- start ---------- */
+function loadScript(urls){return new Promise(res=>{let i=0;(function next(){if(i>=urls.length)return res(false);const s=document.createElement('script');s.src=urls[i++];s.onload=()=>res(true);s.onerror=()=>{s.remove();next()};document.head.appendChild(s)})()})}
+function initMap(){if(!window.L){$('mapMsg').textContent='Biblioteka mapy (Leaflet) nie załadowała się — listy i widok nieba działają normalnie.';$('map').style.display='none';return}
+ map=L.map('map',{zoomControl:true,attributionControl:true}).setView([obs.lat,obs.lon],11);
+ L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:18,attribution:'© OpenStreetMap contributors © CARTO'}).addTo(map);
+ mapLayers.ring=L.circle([obs.lat,obs.lon],{radius:radius*1000,color:'#53d8e8',weight:1,fill:false,dashArray:'4 6'}).addTo(map);
+ mapLayers.obs=L.circleMarker([obs.lat,obs.lon],{radius:6,color:'#fff',weight:2,fillColor:'#53d8e8',fillOpacity:1}).addTo(map).bindTooltip('Ty');
+ mapLayers.mast=L.layerGroup().addTo(map);mapLayers.cell=L.layerGroup().addTo(map);mapLayers.track=L.layerGroup().addTo(map);mapLayers.sat=L.layerGroup().addTo(map)}
+(async function main(){
+ devConn();setSrc('Biblioteki','wait','ładowanie Leaflet i SGP4…');
+ const timeout=new Promise(r=>setTimeout(r,10000));
+ await Promise.race([Promise.all([loadScript(['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js','https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js']),loadScript(['https://cdnjs.cloudflare.com/ajax/libs/satellite.js/4.1.4/satellite.min.js','https://cdn.jsdelivr.net/npm/satellite.js@4.1.4/dist/satellite.min.js'])]),timeout]);
+ setSrc('Biblioteki',window.L&&window.satellite?'ok':'err','Leaflet: '+(window.L?'tak':'NIE')+' · SGP4: '+(window.satellite?'tak':'NIE (propagator uproszczony)'));
+ initMap();setObs(obs.lat,obs.lon,obs.name);$('livePill').textContent='LIVE';$('livePill').className='pill';
+ await Promise.all([loadGroup(false),loadMasts(),loadCells(),loadSpace()]);
+ setInterval(()=>tick(false),1000);
+})();
+</script>
+</body>
+</html>
