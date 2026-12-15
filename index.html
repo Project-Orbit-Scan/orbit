@@ -187,9 +187,11 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
   <div class="small">Alert RCB to wiadomość SMS wysyłana przez państwo na telefony znajdujące się w zagrożonym rejonie. Nie wymaga rejestracji ani aplikacji. Ta aplikacja <b>nie zastępuje</b> alertów RCB i nie ma do nich publicznego API, więc sprawdzaj oficjalne źródła: <a href="https://www.gov.pl/web/rcb" target="_blank" rel="noopener" style="color:var(--cyan)">gov.pl/web/rcb</a>. Numer alarmowy: <b>112</b>.</div>
  </div>
  <div class="panel">
-  <h3>Punkty pomocy w pobliżu</h3>
+  <h3>Schrony i punkty pomocy w pobliżu</h3>
+  <div class="row"><a href="https://gdziesieukryc.pl/" target="_blank" rel="noopener" style="text-decoration:none"><button class="primary" style="background:linear-gradient(180deg,#6a1f1f,#4d1616);border-color:#b04545">🛡️ Znajdź punkt schronienia (PSP · Gdzie się ukryć)</button></a></div>
+  <div class="muted small" style="margin:-2px 0 8px">Oficjalne narzędzie Państwowej Straży Pożarnej z ok. 70 tys. punktów schronienia (przejścia podziemne, tunele, metro, garaże). Działa też offline po pobraniu danych gminy. Punkty schronienia to nie to samo co schrony. Aplikacja nie pobiera tych danych, tylko prowadzi do oficjalnego serwisu.</div>
   <div class="row"><button id="hlpBtn" class="primary">Szukaj wokół mojej lokalizacji</button></div>
-  <div class="muted small" id="hlpInfo">Szpitale, policja, straż pożarna, apteki i punkty zbiórki z OpenStreetMap (promień wg ustawień, maks. 10 km). Dane niepełne. <b>Oficjalne ukrycia i schrony</b> podaje urząd gminy lub miasta, tej bazy nie ma w OSM.</div>
+  <div class="muted small" id="hlpInfo">Poniżej: szpitale, policja, straż pożarna, apteki i punkty zbiórki z OpenStreetMap (promień wg ustawień, maks. 10 km). Dane niepełne. Schrony i punkty schronienia znajdziesz w oficjalnym serwisie PSP powyżej.</div>
   <table><thead><tr><th>Rodzaj</th><th>Nazwa</th><th>km</th></tr></thead><tbody id="hlpList"></tbody></table>
  </div>
  <div class="panel">
@@ -223,7 +225,7 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
    <li>Nie wychodź na balkon i nie filmuj. Nie publikuj w sieci miejsc uderzeń ani ruchów wojsk. To może narazić ludzi.</li>
    <li>Informacje bierz z oficjalnych źródeł. Pomagaj sąsiadom, zwłaszcza starszym i dzieciom.</li>
   </ol>
-  <div class="small" style="margin-top:8px">Oficjalne źródła: <a href="https://map.ukrainealarm.com" target="_blank" rel="noopener" style="color:var(--cyan)">Ukraine Alarm</a> · <a href="https://www.gov.pl/web/rcb" target="_blank" rel="noopener" style="color:var(--cyan)">RCB (Polska)</a> · numer alarmowy <b>112</b></div>
+  <div class="small" style="margin-top:8px">Najbliższy punkt schronienia w Polsce: <a href="https://gdziesieukryc.pl/" target="_blank" rel="noopener" style="color:var(--cyan)">gdziesieukryc.pl</a> (PSP). Oficjalne źródła: <a href="https://map.ukrainealarm.com" target="_blank" rel="noopener" style="color:var(--cyan)">Ukraine Alarm</a> · <a href="https://www.gov.pl/web/rcb" target="_blank" rel="noopener" style="color:var(--cyan)">RCB (Polska)</a> · numer alarmowy <b>112</b></div>
  </div>
 </section>
 
@@ -448,7 +450,7 @@ async function loadHelp(){const R=Math.min(radius,10);const dLat=R/111,dLon=R/(1
  for(let round=0;round<2&&!j;round++){for(const host of ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const tx=await(await getR(host+'?data='+encodeURIComponent(q),30000)).text();if(tx.trim()[0]!=='{')throw new Error('serwer odrzucił zapytanie');const jj=JSON.parse(tx);if(!jj.elements)throw new Error('pusta odpowiedź');j=jj;break}catch(e){err=e.message}}if(!j&&!round)await new Promise(r=>setTimeout(r,2500))}
  if(!j){setSrc('OSM punkty pomocy','err',err);$('hlpInfo').textContent='Nie udało się pobrać: '+err;return}
  hlp=j.elements.map(el=>{const t=el.tags||{},lat=el.lat??(el.center&&el.center.lat),lon=el.lon??(el.center&&el.center.lon);if(lat==null)return null;const k=t.amenity&&HLP[t.amenity]?t.amenity:(t.emergency==='assembly_point'?'assembly_point':null);if(!k)return null;return{k,lat,lon,name:t.name||'(bez nazwy)',d:km(obs.lat,obs.lon,lat,lon)}}).filter(Boolean).sort((a,b)=>a.d-b.d);
- setSrc('OSM punkty pomocy','ok',hlp.length+' punktów');$('hlpInfo').textContent=hlp.length+' punktów w promieniu '+R+' km (OpenStreetMap, dane niepełne). Oficjalne ukrycia podaje urząd gminy/miasta.';
+ setSrc('OSM punkty pomocy','ok',hlp.length+' punktów');$('hlpInfo').textContent=hlp.length+' punktów w promieniu '+R+' km (OpenStreetMap, dane niepełne). Schrony: gdziesieukryc.pl (PSP).';
  $('hlpList').innerHTML=hlp.slice(0,40).map((h,i)=>`<tr class="clk" data-i="${i}"><td><span class="dot" style="background:${HLP[h.k][1]}"></span>${HLP[h.k][0]}</td><td>${esc(h.name)}</td><td>${h.d.toFixed(1)}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">Brak wyników.</td></tr>';
  if(map&&mapLayers.help){mapLayers.help.clearLayers();hlp.forEach(h=>L.circleMarker([h.lat,h.lon],{radius:6,color:'#07101a',weight:1,fillColor:HLP[h.k][1],fillOpacity:.95}).bindPopup('<b>'+esc(HLP[h.k][0])+'</b><br>'+esc(h.name)).addTo(mapLayers.help))}}
 $('hlpBtn').onclick=loadHelp;
@@ -521,7 +523,7 @@ async function loadMeteo(){setSrc('MeteoAlarm','wait','pobieranie 8 krajów…')
 
 /* ---------- oficjalne systemy alarmowe (informacyjnie) ---------- */
 const SYS=[
- ['POL','Polska','Alert RCB','SMS wysyłany na telefony w zagrożonym rejonie (bez rejestracji).',[['gov.pl/web/rcb','https://www.gov.pl/web/rcb']],'Numer alarmowy 112.'],
+ ['POL','Polska','Alert RCB','SMS wysyłany na telefony w zagrożonym rejonie (bez rejestracji).',[['gov.pl/web/rcb','https://www.gov.pl/web/rcb'],['Gdzie się ukryć (PSP) – punkty schronienia','https://gdziesieukryc.pl/']],'Numer alarmowy 112.'],
  ['UKR','Ukraina','Powietrzna Tryvoha / alarmy lotnicze','Syreny, aplikacje i kanały oficjalne. Dane o alarmach w tej aplikacji pochodzą z alerts.in.ua (token).',[['Ukraine Alarm','https://map.ukrainealarm.com'],['alerts.in.ua','https://alerts.in.ua']],''],
  ['EST','Estonia','EE-ALARM','SMS, aplikacje „Eesti app” i „Ole valmis!”, syreny, publiczne media. Cell broadcast planowany od wiosny 2027. Wszystkie oficjalne alerty są też publikowane na kriis.ee.',[['kriis.ee','https://www.kriis.ee/en']],''],
  ['LVA','Łotwa','Cell broadcast (ABS+)','Komunikaty cell broadcast; przy zagrożeniu w przestrzeni powietrznej żółty (informacja) lub pomarańczowy (natychmiastowe działanie) alert.',[['Straż Pożarna i Ratownictwo (VUGD)','https://www.vugd.gov.lv']],''],
