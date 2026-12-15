@@ -162,10 +162,10 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
 
 <section id="t-alert" class="tab">
  <div class="panel">
-  <h3>Mapa regionów · Polska i Ukraina</h3>
+  <h3>Mapa regionów · Polska, Ukraina i sąsiedzi</h3>
   <div id="regGeo" class="geo"></div>
-  <div class="lg"><span><i class="c-ok"></i>brak ostrzeżeń / alarmu</span><span><i class="c-y"></i>PL stopień 1</span><span><i class="c-part"></i>PL stopień 2 / UA alarm lokalny</span><span><i class="c-al"></i>PL stopień 3 / UA alarm w całym obwodzie</span><span><i class="c-na"></i>brak danych</span></div>
-  <div id="regDetail" class="muted small detail">Dotknij regionu, aby zobaczyć szczegóły. Przybliż mapę, aby zobaczyć nazwy. Polska: ostrzeżenia IMGW. Ukraina: alarmy (wymaga tokena).</div>
+  <div class="lg"><span><i class="c-ok"></i>brak ostrzeżeń / alarmu</span><span><i class="c-y"></i>żółty (st. 1)</span><span><i class="c-part"></i>pomarańczowy (st. 2) / UA alarm lokalny</span><span><i class="c-al"></i>czerwony (st. 3) / UA alarm w obwodzie</span><span><i class="c-na"></i>brak danych</span></div>
+  <div id="regDetail" class="muted small detail">Dotknij regionu, aby zobaczyć szczegóły. Przybliż mapę, aby zobaczyć nazwy. Polska: ostrzeżenia IMGW. Ukraina: alarmy (wymaga tokena). Pozostałe kraje: ostrzeżenia pogodowe MeteoAlarm (poziom kraju).</div>
   <div id="regMsg" class="muted small"></div>
  </div>
  <div class="panel">
@@ -191,6 +191,12 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
   <div class="row"><button id="hlpBtn" class="primary">Szukaj wokół mojej lokalizacji</button></div>
   <div class="muted small" id="hlpInfo">Szpitale, policja, straż pożarna, apteki i punkty zbiórki z OpenStreetMap (promień wg ustawień, maks. 10 km). Dane niepełne. <b>Oficjalne ukrycia i schrony</b> podaje urząd gminy lub miasta, tej bazy nie ma w OSM.</div>
   <table><thead><tr><th>Rodzaj</th><th>Nazwa</th><th>km</th></tr></thead><tbody id="hlpList"></tbody></table>
+ </div>
+ <div class="panel">
+  <h3>Estonia, Łotwa, Litwa, Słowacja, Węgry, Rumunia, Mołdawia, Finlandia</h3>
+  <div id="euInfo" class="muted small">Ładowanie…</div>
+  <div id="euGrid" class="agrid"></div>
+  <div class="muted small" style="margin-top:8px">Źródło: MeteoAlarm (EUMETNET), oficjalne ostrzeżenia meteorologiczne służb krajowych. Kolor kraju = najwyższy aktywny poziom. To <b>nie są</b> alarmy obrony cywilnej. Te sprawdzaj w oficjalnych komunikatach i aplikacjach krajowych oraz pod numerem 112.</div>
  </div>
  <div class="panel">
   <h3>Alarmy w Ukrainie (oficjalne dane)</h3>
@@ -390,7 +396,7 @@ $('setObs').onclick=()=>{if(setObs($('lat').value.replace(',','.'),$('lon').valu
 $('gps').onclick=()=>{if(!navigator.geolocation){toast('Brak geolokalizacji w tej przeglądarce');return}toast('Pobieram pozycję…');navigator.geolocation.getCurrentPosition(p=>{setObs(p.coords.latitude,p.coords.longitude,'GPS ±'+Math.round(p.coords.accuracy)+' m');loadMasts();loadCells();tick(true)},e=>toast('GPS: '+e.message+' (wymaga HTTPS i zgody)'),{timeout:15000,maximumAge:60000})};
 $('ocid').value=ocidTok;$('ocidSave').onclick=()=>{ocidTok=$('ocid').value.trim();store.set('orbit.ocid',ocidTok);loadCells()};
 $('cartoKey').value=cartoKey;$('cartoSave').onclick=()=>{cartoKey=$('cartoKey').value.trim();store.set('orbit.carto',cartoKey);if(mapLayers.tiles){mapLayers.tiles.setUrl(tileUrl());map.attributionControl&&(map.attributionControl._attributions={},map.attributionControl.addAttribution(tileAttr()))}toast(cartoKey?'Zapisano klucz CARTO':'Używam kafelków OpenStreetMap')};
-$('refresh').onclick=()=>{loadGroup(true);loadMasts();loadCells();loadSpace();loadAlerts();loadIMGW();toast('Odświeżam dane…')};
+$('refresh').onclick=()=>{loadGroup(true);loadMasts();loadCells();loadSpace();loadAlerts();loadIMGW();loadMeteo();toast('Odświeżam dane…')};
 
 /* ---------- symulator (oryginalny v0.1, dane syntetyczne) ---------- */
 const Sim=(()=>{const scene=$('sScene'),sc=scene.getContext('2d'),sp=$('sSpectrum'),pc=sp.getContext('2d'),wf=$('sWaterfall'),wc=wf.getContext('2d');
@@ -452,12 +458,12 @@ function pickTile(svg,id){svg.querySelectorAll('.ct').forEach(g=>g.classList.tog
 let uaStatus=null,plSel=null,uaSel=null;
 function plCls(k){if(!imWarn)return 'na';const lv=Math.max(0,...imWarn.filter(x=>x.w.has(k)).map(x=>x.lv||1));return lv>=3?'al':lv===2?'part':lv===1?'y':'ok'}
 function renderPlCarto(){const mine=curWoj()[0];const items=Object.entries(PLG).map(([k,v])=>({id:k,lab:v[0],c:v[1],r:v[2],cls:plCls(k)+(k===mine?' mine':'')}));carto($('plMap'),items,74,46);if(plSel)pickTile($('plMap'),plSel);refreshGeo()}
-function selectPl(id){plSel=id;uaSel=null;pickTile($('plMap'),id);pickTile($('uaMap'),null);const w=WOJ.find(q=>q[0]===id);const ws=imWarn?imWarn.filter(x=>x.w.has(id)):null;
+function selectPl(id){plSel=id;uaSel=null;euSel=null;pickTile($('plMap'),id);pickTile($('uaMap'),null);const w=WOJ.find(q=>q[0]===id);const ws=imWarn?imWarn.filter(x=>x.w.has(id)):null;
  $('plDetail').innerHTML=ws==null?'<b>'+esc(w[1])+'</b>: brak danych IMGW (jeszcze nie pobrano).':ws.length?'<b>'+esc(w[1])+'</b>: '+ws.map(x=>esc(x.name)+' (st. '+esc(x.lv||'?')+')').join(', '):'<b>'+esc(w[1])+'</b>: brak ostrzeżeń IMGW.';$('regDetail').innerHTML=$('plDetail').innerHTML;refreshGeo()}
 $('plMap').addEventListener('click',e=>{const g=e.target.closest('.ct');if(g)selectPl(g.dataset.id)});
 function uaCls(k){return uaStatus&&uaStatus[k]?uaStatus[k].k:'na'}
 function renderUaCarto(){const items=Object.entries(UA).map(([k,v])=>({id:k,lab:v[0],c:v[1],r:v[2],cls:uaCls(k)}));carto($('uaMap'),items,56,44);if(uaSel)pickTile($('uaMap'),uaSel);refreshGeo()}
-function selectUa(id){uaSel=id;plSel=null;pickTile($('uaMap'),id);pickTile($('plMap'),null);const o=OBL.find(q=>q[0]===id);$('uaDetail').innerHTML=uaStatus?'<b>'+esc(o[1])+'</b>: '+esc(uaStatus[id].txt):'<b>'+esc(o[1])+'</b>: brak danych (wpisz token alerts.in.ua).';$('regDetail').innerHTML=$('uaDetail').innerHTML;refreshGeo()}
+function selectUa(id){uaSel=id;plSel=null;euSel=null;pickTile($('uaMap'),id);pickTile($('plMap'),null);const o=OBL.find(q=>q[0]===id);$('uaDetail').innerHTML=uaStatus?'<b>'+esc(o[1])+'</b>: '+esc(uaStatus[id].txt):'<b>'+esc(o[1])+'</b>: brak danych (wpisz token alerts.in.ua).';$('regDetail').innerHTML=$('uaDetail').innerHTML;refreshGeo()}
 $('uaMap').addEventListener('click',e=>{const g=e.target.closest('.ct');if(g)selectUa(g.dataset.id)});
 function updateAlertMarkers(){if(!window.L||!map||!mapLayers.alert||!uaStatus)return;mapLayers.alert.clearLayers();OBL.forEach(o=>{const g=UA[o[0]],s=uaStatus[o[0]];if(!g||!s)return;const col={ok:'#73d6a0',part:'#f4a63a',al:'#ff5d5d'}[s.k];L.circleMarker([g[3],g[4]],{radius:s.k==='ok'?5:s.k==='part'?9:12,color:'#07101a',weight:1,fillColor:col,fillOpacity:s.k==='ok'?.55:.85}).bindTooltip(esc(o[1])+': '+esc(s.txt)).addTo(mapLayers.alert)})}
 document.querySelectorAll('#layerChips input').forEach(cb=>cb.onchange=()=>{const l=mapLayers[cb.dataset.l];if(!map||!l)return;cb.checked?map.addLayer(l):map.removeLayer(l)});
@@ -477,18 +483,37 @@ function countPts(cs){return typeof cs[0]==='number'?1:cs.reduce((n,c)=>n+countP
 function thinCoords(cs,k){if(typeof cs[0][0]==='number'){if(cs.length<=12)return cs;const o=cs.filter((_,i)=>i%k===0);if(o[o.length-1]!==cs[cs.length-1])o.push(cs[cs.length-1]);return o.length>=4?o:cs}return cs.map(c=>thinCoords(c,k))}
 function thinAll(as){let n=0;for(const id in as)n+=countPts(as[id].geometry.coordinates);if(n<=25000)return;const k=Math.ceil(n/20000);for(const id in as)as[id]={type:'Feature',properties:{},geometry:{type:as[id].geometry.type,coordinates:thinCoords(as[id].geometry.coordinates,k)}}}
 const GCOL={ok:['#1f6f4f',.6],y:['#d9c12e',.65],part:['#f4a63a',.7],al:['#ff5d5d',.75],na:['#3a4f64',.55]};
-function geoStyle(kind,id){const c=GCOL[kind==='pl'?plCls(id):uaCls(id)];const sel=(kind==='pl'?plSel:uaSel)===id;return{color:sel?'#53d8e8':'#cfe3f2',weight:sel?3:1,dashArray:(kind==='pl'&&curWoj()[0]===id)?'5 4':null,fillColor:c[0],fillOpacity:c[1]}}
-function refreshGeo(){for(const k of['pl','ua']){const g=GEO[k];if(!g)continue;for(const id in g.layers)g.layers[id].setStyle(geoStyle(k,id));for(const id in g.pins)g.pins[id].setStyle(geoStyle(k,id))}}
+function geoStyle(kind,id){const c=GCOL[kind==='pl'?plCls(id):kind==='ua'?uaCls(id):euCls(id)];const sel=(kind==='pl'?plSel:kind==='ua'?uaSel:euSel)===id;return{color:sel?'#53d8e8':'#cfe3f2',weight:sel?3:1,dashArray:(kind==='pl'&&curWoj()[0]===id)?'5 4':null,fillColor:c[0],fillOpacity:c[1]}}
+function refreshGeo(){for(const k of['pl','ua','eu']){const g=GEO[k];if(!g)continue;for(const id in g.layers)g.layers[id].setStyle(geoStyle(k,id));for(const id in g.pins)g.pins[id].setStyle(geoStyle(k,id))}}
 function regMap(){if(GEO.map)return GEO.map;const el=$('regGeo');el.style.display='block';const m=L.map(el,{attributionControl:false,minZoom:3,zoomSnap:.25});GEO.map=m;GEO.grp=L.featureGroup();GEO.lab=()=>el.classList.toggle('nolab',m.getZoom()<5);m.on('zoomend',GEO.lab);return m}
 function addRegions(kind,as){const m=regMap();const layers={},pins={};
- for(const id in as){const lab=kind==='pl'?PLG[id][0]:UA[id][0];const ly=L.geoJSON(as[id],{style:()=>geoStyle(kind,id)}).addTo(m);GEO.grp.addLayer(ly);ly.eachLayer(l=>l.bindTooltip(esc(lab),{permanent:true,direction:'center',className:'rlab'}));ly.on('click',()=>kind==='pl'?selectPl(id):selectUa(id));layers[id]=ly}
+ for(const id in as){const lab=kind==='pl'?PLG[id][0]:kind==='ua'?UA[id][0]:CTRY.find(q=>q[0]===id)[1];const ly=L.geoJSON(as[id],{style:()=>geoStyle(kind,id)}).addTo(m);GEO.grp.addLayer(ly);ly.eachLayer(l=>l.bindTooltip(esc(lab),{permanent:true,direction:'center',className:'rlab'}));ly.on('click',()=>kind==='pl'?selectPl(id):kind==='ua'?selectUa(id):selectEu(id));layers[id]=ly}
  if(kind==='ua')['м. Київ','м. Севастополь'].forEach(id=>{const g=UA[id];const pin=L.circleMarker([g[3],g[4]],Object.assign({radius:7},geoStyle('ua',id))).addTo(m);GEO.grp.addLayer(pin);pin.on('click',()=>selectUa(id));pins[id]=pin});
  GEO[kind]={layers,pins};m.invalidateSize();m.fitBounds(GEO.grp.getBounds(),{padding:[4,4]});GEO.lab()}
 async function ensureGeo(){if(!window.L){$('regMsg').textContent='Biblioteka mapy nie załadowała się — pokazuję mapy schematyczne.';return}
  if(GEO.map)setTimeout(()=>{GEO.map.invalidateSize();GEO.map.fitBounds(GEO.grp.getBounds(),{padding:[4,4]})},60);if(geoTried)return;geoTried=true;
  try{setSrc('Granice województw','wait','pobieranie…');const gj=await fetchGeo(PLURL);const pts={};WOJ.forEach(w=>pts[w[0]]=[w[2],w[3]]);const as=assignGeo(gj,pts);const n=Object.keys(as).length;if(n<14)throw new Error('dopasowano tylko '+n+' z 16 województw');thinAll(as);addRegions('pl',as);$('plMap').style.display='none';setSrc('Granice województw','ok',n+' z 16')}catch(e){setSrc('Granice województw','err',e.message+' — pokazuję mapę schematyczną')}
  try{setSrc('Granice obwodów UA','wait','pobieranie…');const gj=await fetchGeo(UAURL);const pts={};Object.entries(UA).forEach(([k,v])=>pts[k]=[v[3],v[4]]);const as=assignGeo(gj,pts);for(const[c,o]of[['м. Київ','Київська область'],['м. Севастополь','Автономна Республіка Крим']])if(as[c]&&as[c]===as[o])delete as[c];const n=Object.keys(as).length;if(n<22)throw new Error('dopasowano tylko '+n+' z 27 obwodów');thinAll(as);addRegions('ua',as);$('uaMap').style.display='none';setSrc('Granice obwodów UA','ok',n+' z 27')}catch(e){setSrc('Granice obwodów UA','err',e.message+' — pokazuję mapę schematyczną')}
+ try{setSrc('Granice krajów','wait','pobieranie…');const as={};await Promise.all(CTRY.map(async c=>{try{const j=await(await getR('https://raw.githubusercontent.com/johan/world.geo.json/master/countries/'+c[0]+'.geo.json',30000)).json();const f=j.type==='Feature'?j:(j.features&&j.features[0]);if(f&&f.geometry)as[c[0]]=f}catch(e){}}));const n=Object.keys(as).length;if(n<4)throw new Error('pobrano tylko '+n+' z 8 granic');thinAll(as);addRegions('eu',as);setSrc('Granice krajów','ok',n+' z 8')}catch(e){setSrc('Granice krajów','err',e.message+' — kraje widoczne tylko jako kafelki')}
  $('regMsg').textContent=GEO.pl&&GEO.ua?'':GEO.pl||GEO.ua?'Część granic nie została pobrana (szczegóły: Radio → Stan źródeł). Brakującą część pokazują mapy schematyczne niżej.':'Nie udało się pobrać granic (Radio → Stan źródeł). Poniżej mapy schematyczne.'}
+/* ---------- sąsiedzi: ostrzeżenia MeteoAlarm ---------- */
+const CTRY=[['EST','Estonia','estonia',59.437,24.754],['LVA','Łotwa','latvia',56.95,24.11],['LTU','Litwa','lithuania',54.687,25.28],['SVK','Słowacja','slovakia',48.15,17.11],['HUN','Węgry','hungary',47.5,19.04],['ROU','Rumunia','romania',44.43,26.1],['MDA','Mołdawia','moldova',47.01,28.86],['FIN','Finlandia','finland',60.17,24.94]];
+let euSel=null,euData=null;
+function euCls(id){if(!euData||euData[id]==null||euData[id].err)return 'na';const lv=euData[id].lv;return lv>=3?'al':lv===2?'part':lv===1?'y':'ok'}
+function renderEu(){const g=$('euGrid');if(!euData){return}
+ g.innerHTML=CTRY.map(c=>{const d=euData[c[0]];const cls=euCls(c[0]);const txt=!d||d.err?'brak danych':d.w.length?d.w.length+' ostrzeżeń · najwyżej st. '+d.lv:'brak ostrzeżeń';return`<div class="at ${cls==='na'?'':cls}" data-id="${c[0]}" style="cursor:pointer"><b>${esc(c[1])}</b>${esc(txt)}</div>`}).join('');
+ const ok=CTRY.filter(c=>euData[c[0]]&&!euData[c[0]].err).length;$('euInfo').textContent=ok+' z '+CTRY.length+' krajów z danymi. Dotknij kafelka lub kraju na mapie.';refreshGeo()}
+function selectEu(id){euSel=id;plSel=null;uaSel=null;pickTile($('plMap'),null);pickTile($('uaMap'),null);const c=CTRY.find(q=>q[0]===id),d=euData&&euData[id];
+ const h=!d?'<b>'+esc(c[1])+'</b>: brak danych (jeszcze nie pobrano).':d.err?'<b>'+esc(c[1])+'</b>: nie udało się pobrać ('+esc(d.err)+').':d.w.length?'<b>'+esc(c[1])+'</b>: '+d.w.slice(0,6).map(x=>esc(x.event)+' (st. '+x.lv+(x.area?', '+esc(x.area.slice(0,40)):'')+')').join('; ')+(d.w.length>6?' …':''):'<b>'+esc(c[1])+'</b>: brak aktywnych ostrzeżeń.';
+ $('regDetail').innerHTML=h;refreshGeo()}
+$('euGrid').addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t)selectEu(t.dataset.id)});
+function capTag(e,n){const t=e.getElementsByTagNameNS('*',n)[0];return t?t.textContent.trim():''}
+async function loadMeteo(){setSrc('MeteoAlarm','wait','pobieranie 8 krajów…');const out={};let okN=0,errs=[];
+ await Promise.all(CTRY.map(async c=>{try{const tx=await(await getR('https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-'+c[2],25000)).text();const doc=new DOMParser().parseFromString(tx,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('niepoprawny XML');const w=[];
+  Array.from(doc.getElementsByTagNameNS('*','entry')).forEach(en=>{const sev=capTag(en,'severity'),lv={Moderate:1,Severe:2,Extreme:3}[sev]||0;if(!lv)return;const exp=capTag(en,'expires');if(exp&&new Date(exp)<Date.now())return;w.push({event:capTag(en,'event')||capTag(en,'title')||'ostrzeżenie',lv,area:capTag(en,'areaDesc')})});
+  out[c[0]]={w,lv:Math.max(0,...w.map(x=>x.lv))};okN++}catch(e){out[c[0]]={err:e.message,w:[],lv:0};errs.push(c[1]+': '+e.message)}}));
+ euData=out;setSrc('MeteoAlarm',okN?(errs.length?'err':'ok'):'err',okN+' z 8 krajów'+(errs.length?' · '+errs[0]:''));renderEu();$('euInfo').textContent=okN?$('euInfo').textContent:'Nie udało się pobrać ostrzeżeń MeteoAlarm: '+(errs[0]||'')+'. Sprawdź oficjalne serwisy meteo krajów.'}
+
 /* ---------- alerty cywilne (alerts.in.ua) ---------- */
 const OBL=[['Автономна Республіка Крим','Krym'],['Вінницька область','Winnicki'],['Волинська область','Wołyński'],['Дніпропетровська область','Dniepropietrowski'],['Донецька область','Doniecki'],['Житомирська область','Żytomierski'],['Закарпатська область','Zakarpacki'],['Запорізька область','Zaporoski'],['Івано-Франківська область','Iwanofrankiwski'],['м. Київ','Kijów (miasto)'],['Київська область','Kijowski'],['Кіровоградська область','Kirowohradzki'],['Луганська область','Ługański'],['Львівська область','Lwowski'],['Миколаївська область','Mikołajowski'],['Одеська область','Odeski'],['Полтавська область','Połtawski'],['Рівненська область','Rówieński'],['м. Севастополь','Sewastopol'],['Сумська область','Sumski'],['Тернопільська область','Tarnopolski'],['Харківська область','Charkowski'],['Херсонська область','Chersoński'],['Хмельницька область','Chmielnicki'],['Черкаська область','Czerkaski'],['Чернівецька область','Czerniowiecki'],['Чернігівська область','Czernihowski']];
 const ATYPE={air_raid:'alarm lotniczy',chemical:'zagrożenie chemiczne',radiation:'zagrożenie radiacyjne',nuclear:'zagrożenie nuklearne',urban_fights:'walki w mieście',artillery_shelling:'ostrzał artyleryjski'};
@@ -528,7 +553,7 @@ function initMap(){if(!window.L){$('mapMsg').textContent='Biblioteka mapy (Leafl
  setSrc('Biblioteki',window.L&&window.satellite?'ok':'err','Leaflet: '+(window.L?'tak':'NIE')+' · SGP4: '+(window.satellite?'tak':'NIE (propagator uproszczony)'));
  initMap();setObs(obs.lat,obs.lon,obs.name);$('livePill').textContent='LIVE';$('livePill').className='pill';
  await Promise.all([loadGroup(false),loadMasts(),loadCells(),loadSpace()]);
- renderPlCarto();renderUaCarto();startAlerts();loadIMGW();setInterval(()=>{if(!document.hidden)loadIMGW()},600000);setInterval(()=>tick(false),1000);
+ renderPlCarto();renderUaCarto();startAlerts();loadIMGW();loadMeteo();setInterval(()=>{if(!document.hidden){loadIMGW();loadMeteo()}},600000);setInterval(()=>tick(false),1000);
 })();
 </script>
 </body>
