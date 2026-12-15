@@ -22,7 +22,7 @@ main{padding:10px;max-width:1100px;margin:auto}
 .metric{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px}.metric b{font-size:18px;display:block}.metric span{color:var(--muted);font-size:11px}
 button,select,input{background:#1b2c3d;color:var(--text);border:1px solid #39536b;border-radius:7px;padding:9px 11px;font:inherit;min-width:0}
 button{cursor:pointer}button.primary{background:#124052;border-color:#24758a}
-input{width:100%}
+input{width:100%}select{max-width:100%}label{flex-wrap:wrap}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.row>input{flex:1 1 110px}
 label{color:var(--muted);font-size:12px;display:flex;gap:6px;align-items:center}
 details.cfg{margin:8px 10px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-width:1080px}
@@ -47,6 +47,7 @@ footer{padding:6px 12px 14px;color:var(--muted);font-size:11px;max-width:1100px;
 .leaflet-container{font:inherit}.leaflet-popup-content{color:#10202e;font-size:12px}
 nav button{font-size:11px!important}
 .agrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:10px}.at{border:1px solid var(--line);border-radius:8px;padding:8px;background:#0d1722;font-size:12px}.at b{display:block;font-size:13px}.at.al{border-color:#ff5d5d;background:#2a1414}.at.al b{color:#ff9d9d}.at.part{border-color:#c98a2b;background:#2a2112}.at.ok b{color:#9be2bc}
+.at.y{border-color:#b9a22b;background:#26230f}.at small{display:block;color:var(--muted);margin-top:2px}
 .ol{margin:6px 0 0 18px;padding:0}.ol li{margin:4px 0}
 @media(min-width:900px){#t-sky.active{display:grid;grid-template-columns:1fr 1fr;gap:10px}#t-sky .panel{margin:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -131,6 +132,27 @@ nav button{font-size:11px!important}
 </section>
 
 <section id="t-alert" class="tab">
+ <div class="panel">
+  <h3>Polska · moje miejsce</h3>
+  <div class="row"><label>Województwo <select id="wojSel"></select></label></div>
+  <div class="muted small" id="wojInfo"></div>
+ </div>
+ <div class="panel">
+  <h3>Ostrzeżenia IMGW (Polska)</h3>
+  <div id="imInfo" class="muted small">Ładowanie…</div>
+  <div id="imList" class="agrid" style="grid-template-columns:1fr"></div>
+  <div class="muted small" style="margin-top:8px">Źródło: publiczne API IMGW-PIB. Pełne ostrzeżenia: <a href="https://meteo.imgw.pl/" target="_blank" rel="noopener" style="color:var(--cyan)">meteo.imgw.pl</a></div>
+ </div>
+ <div class="panel">
+  <h3>Alerty RCB</h3>
+  <div class="small">Alert RCB to wiadomość SMS wysyłana przez państwo na telefony znajdujące się w zagrożonym rejonie. Nie wymaga rejestracji ani aplikacji. Ta aplikacja <b>nie zastępuje</b> alertów RCB i nie ma do nich publicznego API, więc sprawdzaj oficjalne źródła: <a href="https://www.gov.pl/web/rcb" target="_blank" rel="noopener" style="color:var(--cyan)">gov.pl/web/rcb</a>. Numer alarmowy: <b>112</b>.</div>
+ </div>
+ <div class="panel">
+  <h3>Punkty pomocy w pobliżu</h3>
+  <div class="row"><button id="hlpBtn" class="primary">Szukaj wokół mojej lokalizacji</button></div>
+  <div class="muted small" id="hlpInfo">Szpitale, policja, straż pożarna, apteki i punkty zbiórki z OpenStreetMap (promień wg ustawień, maks. 10 km). Dane niepełne. <b>Oficjalne ukrycia i schrony</b> podaje urząd gminy lub miasta, tej bazy nie ma w OSM.</div>
+  <table><thead><tr><th>Rodzaj</th><th>Nazwa</th><th>km</th></tr></thead><tbody id="hlpList"></tbody></table>
+ </div>
  <div class="panel">
   <h3>Alarmy w Ukrainie (oficjalne dane)</h3>
   <div class="row"><input id="alTok" type="password" autocomplete="off" placeholder="Token alerts.in.ua"><button id="alSave">Zapisz</button></div>
@@ -324,7 +346,7 @@ $('rad').onchange=e=>{radius=+e.target.value;store.set('orbit.rad',radius);if(ma
 $('setObs').onclick=()=>{if(setObs($('lat').value.replace(',','.'),$('lon').value.replace(',','.'),'ręcznie')){loadMasts();loadCells();tick(true)}};
 $('gps').onclick=()=>{if(!navigator.geolocation){toast('Brak geolokalizacji w tej przeglądarce');return}toast('Pobieram pozycję…');navigator.geolocation.getCurrentPosition(p=>{setObs(p.coords.latitude,p.coords.longitude,'GPS ±'+Math.round(p.coords.accuracy)+' m');loadMasts();loadCells();tick(true)},e=>toast('GPS: '+e.message+' (wymaga HTTPS i zgody)'),{timeout:15000,maximumAge:60000})};
 $('ocid').value=ocidTok;$('ocidSave').onclick=()=>{ocidTok=$('ocid').value.trim();store.set('orbit.ocid',ocidTok);loadCells()};
-$('refresh').onclick=()=>{loadGroup(true);loadMasts();loadCells();loadSpace();loadAlerts();toast('Odświeżam dane…')};
+$('refresh').onclick=()=>{loadGroup(true);loadMasts();loadCells();loadSpace();loadAlerts();loadIMGW();toast('Odświeżam dane…')};
 
 /* ---------- symulator (oryginalny v0.1, dane syntetyczne) ---------- */
 const Sim=(()=>{const scene=$('sScene'),sc=scene.getContext('2d'),sp=$('sSpectrum'),pc=sp.getContext('2d'),wf=$('sWaterfall'),wc=wf.getContext('2d');
@@ -347,6 +369,35 @@ const Sim=(()=>{const scene=$('sScene'),sc=scene.getContext('2d'),sp=$('sSpectru
  $('sReset').onclick=()=>{run=false;clearTimeout(timer);t=0;events=0;lastEvent=-99;rows=[];objects.forEach((o,i)=>{o.x=init[i][0];o.y=init[i][1]});$('sMEvents').textContent='0';$('sEvents').innerHTML='<tr><td colspan="4" class="muted">Oczekiwanie na zdarzenia…</td></tr>';$('sClock').textContent='T+000 s';$('sToggle').textContent='Wznów';drawScene();spectrum();wc.clearRect(0,0,wf.width,wf.height)};
  $('sScenario').onchange=e=>{scenario=e.target.value;$('sMStatus').textContent=scenario==='noisy'?'NOISY':'OK'};
  return{show(){vis=true;drawScene();spectrum();loop()},hide(){vis=false;clearTimeout(timer)}}})();
+
+/* ---------- Polska: województwa, IMGW, punkty pomocy ---------- */
+const WOJ=[['02','dolnośląskie',51.1079,17.0385],['04','kujawsko-pomorskie',53.1235,18.0084],['06','lubelskie',51.2465,22.5684],['08','lubuskie',51.9356,15.5062],['10','łódzkie',51.7592,19.4560],['12','małopolskie',50.0647,19.9450],['14','mazowieckie',52.2297,21.0122],['16','opolskie',50.6751,17.9213],['18','podkarpackie',50.0412,21.9991],['20','podlaskie',53.1325,23.1688],['22','pomorskie',54.3520,18.6466],['24','śląskie',50.2649,19.0238],['26','świętokrzyskie',50.8661,20.6286],['28','warmińsko-mazurskie',53.7784,20.4801],['30','wielkopolskie',52.4064,16.9252],['32','zachodniopomorskie',53.4285,14.5528]];
+let wojPick=store.get('orbit.woj','auto'),imWarn=[];
+$('wojSel').innerHTML='<option value="auto">wg mojej lokalizacji (przybliżenie)</option>'+WOJ.map(w=>`<option value="${w[0]}">${esc(w[1])} (ustaw mapę na stolicę)</option>`).join('');$('wojSel').value=wojPick;
+function curWoj(){if(wojPick!=='auto')return WOJ.find(w=>w[0]===wojPick);let b=null,bd=1e9;for(const w of WOJ){const d=km(obs.lat,obs.lon,w[2],w[3]);if(d<bd){bd=d;b=w}}return b}
+$('wojSel').onchange=e=>{wojPick=e.target.value;store.set('orbit.woj',wojPick);const w=curWoj();if(wojPick!=='auto'){setObs(w[2],w[3],'woj. '+w[1]+' (stolica)');loadMasts();loadCells();tick(true)}renderIMGW()};
+function renderIMGW(){const w=curWoj();$('wojInfo').textContent=wojPick==='auto'?'Wykryto najbliższe województwo: '+w[1]+' (przybliżenie na podstawie najbliższej stolicy – wybierz ręcznie, jeśli to błąd).':'Wybrano: '+w[1]+'. Pozycja ustawiona na stolicę województwa; dokładną pozycję ustawisz przez GPS w ⚙.';
+ if(!imWarn)return;const mine=imWarn.filter(x=>x.w.has(w[0])),others=imWarn.filter(x=>!x.w.has(w[0]));
+ $('imInfo').innerHTML=`${imWarn.length} aktywnych ostrzeżeń w kraju, <b>${mine.length}</b> dla województwa ${esc(w[1])}.`;
+ const card=x=>`<div class="at ${x.lv>=3?'al':x.lv===2?'part':'y'}"><b>${esc(x.name)} · stopień ${esc(x.lv||'?')} ${x.hydro?'(hydro)':'(meteo)'}</b>${esc(x.from)} – ${esc(x.to)}${x.desc?'<small>'+esc(x.desc.slice(0,220))+'</small>':''}</div>`;
+ $('imList').innerHTML=mine.length?mine.map(card).join(''):'<div class="at ok"><b>Brak ostrzeżeń IMGW dla Twojego województwa</b></div>';
+ if(others.length){const c={};others.forEach(x=>x.w.forEach(k=>{const n=(WOJ.find(q=>q[0]===k)||[0,k])[1];c[n]=(c[n]||0)+1}));$('imList').innerHTML+=`<div class="muted small">W innych województwach: ${esc(Object.entries(c).map(([k,v])=>k+' '+v).join(', '))}</div>`}}
+async function loadIMGW(){setSrc('IMGW','wait','pobieranie…');const out=[];let errs=[];
+ for(const [path,hydro] of [['warningsmeteo',false],['warningshydro',true]]){try{const j=await(await getR('https://danepubliczne.imgw.pl/api/data/'+path,20000)).json();if(!Array.isArray(j))throw new Error('nieoczekiwany format');j.forEach(x=>{const w=new Set((Array.isArray(x.teryt)?x.teryt:[x.teryt]).filter(v=>v!=null).map(v=>String(v).padStart(4,'0').slice(0,2)));out.push({name:x.nazwa_zdarzenia||x.zdarzenie||'ostrzeżenie',lv:parseInt(x.stopien)||0,from:String(x.obowiazuje_od||'').slice(0,16),to:String(x.obowiazuje_do||'').slice(0,16),desc:x.opis||x.tresc||'',w,hydro})})}catch(e){errs.push(path+': '+e.message)}}
+ if(errs.length===2){setSrc('IMGW','err',errs.join(' | '));$('imInfo').textContent='Nie udało się pobrać ostrzeżeń IMGW: '+errs[0]+'. Sprawdź meteo.imgw.pl.';return}
+ imWarn=out.sort((a,b)=>b.lv-a.lv);setSrc('IMGW',errs.length?'err':'ok',errs.length?errs[0]:out.length+' ostrzeżeń');renderIMGW()}
+const HLP={hospital:['szpital','#ff6b6b'],police:['policja','#6aa8ff'],fire_station:['straż pożarna','#ff9f43'],pharmacy:['apteka','#73d6a0'],assembly_point:['punkt zbiórki','#f4c66a']};let hlp=[];
+async function loadHelp(){const R=Math.min(radius,10);const dLat=R/111,dLon=R/(111*Math.max(.2,Math.cos(obs.lat*D2R)));const b=[obs.lat-dLat,obs.lon-dLon,obs.lat+dLat,obs.lon+dLon].map(v=>v.toFixed(5)).join(',');
+ const q=`[out:json][timeout:20];(nwr["amenity"="hospital"](${b});nwr["amenity"="police"](${b});nwr["amenity"="fire_station"](${b});nwr["amenity"="pharmacy"](${b});nwr["emergency"="assembly_point"](${b}););out center tags 250;`;
+ $('hlpInfo').textContent='Szukam…';setSrc('OSM punkty pomocy','wait','pobieranie…');let j=null,err='';
+ for(let round=0;round<2&&!j;round++){for(const host of ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const tx=await(await getR(host+'?data='+encodeURIComponent(q),30000)).text();if(tx.trim()[0]!=='{')throw new Error('serwer odrzucił zapytanie');const jj=JSON.parse(tx);if(!jj.elements)throw new Error('pusta odpowiedź');j=jj;break}catch(e){err=e.message}}if(!j&&!round)await new Promise(r=>setTimeout(r,2500))}
+ if(!j){setSrc('OSM punkty pomocy','err',err);$('hlpInfo').textContent='Nie udało się pobrać: '+err;return}
+ hlp=j.elements.map(el=>{const t=el.tags||{},lat=el.lat??(el.center&&el.center.lat),lon=el.lon??(el.center&&el.center.lon);if(lat==null)return null;const k=t.amenity&&HLP[t.amenity]?t.amenity:(t.emergency==='assembly_point'?'assembly_point':null);if(!k)return null;return{k,lat,lon,name:t.name||'(bez nazwy)',d:km(obs.lat,obs.lon,lat,lon)}}).filter(Boolean).sort((a,b)=>a.d-b.d);
+ setSrc('OSM punkty pomocy','ok',hlp.length+' punktów');$('hlpInfo').textContent=hlp.length+' punktów w promieniu '+R+' km (OpenStreetMap, dane niepełne). Oficjalne ukrycia podaje urząd gminy/miasta.';
+ $('hlpList').innerHTML=hlp.slice(0,40).map((h,i)=>`<tr class="clk" data-i="${i}"><td><span class="dot" style="background:${HLP[h.k][1]}"></span>${HLP[h.k][0]}</td><td>${esc(h.name)}</td><td>${h.d.toFixed(1)}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">Brak wyników.</td></tr>';
+ if(map&&mapLayers.help){mapLayers.help.clearLayers();hlp.forEach(h=>L.circleMarker([h.lat,h.lon],{radius:6,color:'#07101a',weight:1,fillColor:HLP[h.k][1],fillOpacity:.95}).bindPopup('<b>'+esc(HLP[h.k][0])+'</b><br>'+esc(h.name)).addTo(mapLayers.help))}}
+$('hlpBtn').onclick=loadHelp;
+$('hlpList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||!map)return;const h=hlp[+tr.dataset.i];showTab('map');setTimeout(()=>map.setView([h.lat,h.lon],16),80)});
 
 /* ---------- alerty cywilne (alerts.in.ua) ---------- */
 const OBL=[['Автономна Республіка Крим','Krym'],['Вінницька область','Winnicki'],['Волинська область','Wołyński'],['Дніпропетровська область','Dniepropietrowski'],['Донецька область','Doniecki'],['Житомирська область','Żytomierski'],['Закарпатська область','Zakarpacki'],['Запорізька область','Zaporoski'],['Івано-Франківська область','Iwanofrankiwski'],['м. Київ','Kijów (miasto)'],['Київська область','Kijowski'],['Кіровоградська область','Kirowohradzki'],['Луганська область','Ługański'],['Львівська область','Lwowski'],['Миколаївська область','Mikołajowski'],['Одеська область','Odeski'],['Полтавська область','Połtawski'],['Рівненська область','Rówieński'],['м. Севастополь','Sewastopol'],['Сумська область','Sumski'],['Тернопільська область','Tarnopolski'],['Харківська область','Charkowski'],['Херсонська область','Chersoński'],['Хмельницька область','Chmielnicki'],['Черкаська область','Czerkaski'],['Чернівецька область','Czerniowiecki'],['Чернігівська область','Czernihowski']];
@@ -375,7 +426,7 @@ function initMap(){if(!window.L){$('mapMsg').textContent='Biblioteka mapy (Leafl
  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:18,attribution:'© OpenStreetMap contributors © CARTO'}).addTo(map);
  mapLayers.ring=L.circle([obs.lat,obs.lon],{radius:radius*1000,color:'#53d8e8',weight:1,fill:false,dashArray:'4 6'}).addTo(map);
  mapLayers.obs=L.circleMarker([obs.lat,obs.lon],{radius:6,color:'#fff',weight:2,fillColor:'#53d8e8',fillOpacity:1}).addTo(map).bindTooltip('Ty');
- mapLayers.mast=L.layerGroup().addTo(map);mapLayers.cell=L.layerGroup().addTo(map);mapLayers.track=L.layerGroup().addTo(map);mapLayers.sat=L.layerGroup().addTo(map)}
+ mapLayers.mast=L.layerGroup().addTo(map);mapLayers.cell=L.layerGroup().addTo(map);mapLayers.track=L.layerGroup().addTo(map);mapLayers.sat=L.layerGroup().addTo(map);mapLayers.help=L.layerGroup().addTo(map)}
 (async function main(){
  devConn();setSrc('Biblioteki','wait','ładowanie Leaflet i SGP4…');
  const timeout=new Promise(r=>setTimeout(r,10000));
@@ -383,7 +434,7 @@ function initMap(){if(!window.L){$('mapMsg').textContent='Biblioteka mapy (Leafl
  setSrc('Biblioteki',window.L&&window.satellite?'ok':'err','Leaflet: '+(window.L?'tak':'NIE')+' · SGP4: '+(window.satellite?'tak':'NIE (propagator uproszczony)'));
  initMap();setObs(obs.lat,obs.lon,obs.name);$('livePill').textContent='LIVE';$('livePill').className='pill';
  await Promise.all([loadGroup(false),loadMasts(),loadCells(),loadSpace()]);
- startAlerts();setInterval(()=>tick(false),1000);
+ startAlerts();loadIMGW();setInterval(()=>{if(!document.hidden)loadIMGW()},600000);setInterval(()=>tick(false),1000);
 })();
 </script>
 </body>
