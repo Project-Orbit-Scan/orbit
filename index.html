@@ -199,6 +199,11 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
   <div class="muted small" style="margin-top:8px">Źródło: MeteoAlarm (EUMETNET), oficjalne ostrzeżenia meteorologiczne służb krajowych. Kolor kraju = najwyższy aktywny poziom. To <b>nie są</b> alarmy obrony cywilnej. Te sprawdzaj w oficjalnych komunikatach i aplikacjach krajowych oraz pod numerem 112.</div>
  </div>
  <div class="panel">
+  <h3>Oficjalne systemy alarmowe w krajach</h3>
+  <div class="muted small" style="margin-bottom:8px">Alarmy obrony cywilnej w tych krajach trafiają do ludzi przez SMS, <i>cell broadcast</i> (komunikat wyświetlany na telefonach w zagrożonym rejonie bez aplikacji), aplikacje i syreny. <b>Nie znalazłem publicznego, darmowego kanału danych (API), z którego aplikacja mogłaby je pobierać</b>, więc podaję oficjalne źródła. Sprawdź, czy w telefonie masz włączone alerty alarmowe (Ustawienia → Powiadomienia → Alerty alarmowe).</div>
+  <div id="sysList"></div>
+ </div>
+ <div class="panel">
   <h3>Alarmy w Ukrainie (oficjalne dane)</h3>
   <div class="row"><input id="alTok" type="password" autocomplete="off" placeholder="Token alerts.in.ua"><button id="alSave">Zapisz</button></div>
   <div class="muted small">Darmowy token (użytek niekomercyjny): <a href="https://alerts.in.ua/api-request" target="_blank" rel="noopener" style="color:var(--cyan)">alerts.in.ua/api-request</a>. Dane pochodzą z oficjalnych komunikatów o alarmach; aplikacja niczego nie wykrywa ani nie śledzi.</div>
@@ -505,7 +510,7 @@ function renderEu(){const g=$('euGrid');if(!euData){return}
  const ok=CTRY.filter(c=>euData[c[0]]&&!euData[c[0]].err).length;$('euInfo').textContent=ok+' z '+CTRY.length+' krajów z danymi. Dotknij kafelka lub kraju na mapie.';refreshGeo()}
 function selectEu(id){euSel=id;plSel=null;uaSel=null;pickTile($('plMap'),null);pickTile($('uaMap'),null);const c=CTRY.find(q=>q[0]===id),d=euData&&euData[id];
  const h=!d?'<b>'+esc(c[1])+'</b>: brak danych (jeszcze nie pobrano).':d.err?'<b>'+esc(c[1])+'</b>: nie udało się pobrać ('+esc(d.err)+').':d.w.length?'<b>'+esc(c[1])+'</b>: '+d.w.slice(0,6).map(x=>esc(x.event)+' (st. '+x.lv+(x.area?', '+esc(x.area.slice(0,40)):'')+')').join('; ')+(d.w.length>6?' …':''):'<b>'+esc(c[1])+'</b>: brak aktywnych ostrzeżeń.';
- $('regDetail').innerHTML=h;refreshGeo()}
+ const sy=SYS.find(q=>q[0]===id);$('regDetail').innerHTML=h+(sy?'<br><span class="muted">System alarmowy: '+esc(sy[2])+' (szczegóły w sekcji „Oficjalne systemy alarmowe”)</span>':'');refreshGeo()}
 $('euGrid').addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t)selectEu(t.dataset.id)});
 function capTag(e,n){const t=e.getElementsByTagNameNS('*',n)[0];return t?t.textContent.trim():''}
 async function loadMeteo(){setSrc('MeteoAlarm','wait','pobieranie 8 krajów…');const out={};let okN=0,errs=[];
@@ -514,6 +519,21 @@ async function loadMeteo(){setSrc('MeteoAlarm','wait','pobieranie 8 krajów…')
   out[c[0]]={w,lv:Math.max(0,...w.map(x=>x.lv))};okN++}catch(e){out[c[0]]={err:e.message,w:[],lv:0};errs.push(c[1]+': '+e.message)}}));
  euData=out;setSrc('MeteoAlarm',okN?(errs.length?'err':'ok'):'err',okN+' z 8 krajów'+(errs.length?' · '+errs[0]:''));renderEu();$('euInfo').textContent=okN?$('euInfo').textContent:'Nie udało się pobrać ostrzeżeń MeteoAlarm: '+(errs[0]||'')+'. Sprawdź oficjalne serwisy meteo krajów.'}
 
+/* ---------- oficjalne systemy alarmowe (informacyjnie) ---------- */
+const SYS=[
+ ['POL','Polska','Alert RCB','SMS wysyłany na telefony w zagrożonym rejonie (bez rejestracji).',[['gov.pl/web/rcb','https://www.gov.pl/web/rcb']],'Numer alarmowy 112.'],
+ ['UKR','Ukraina','Powietrzna Tryvoha / alarmy lotnicze','Syreny, aplikacje i kanały oficjalne. Dane o alarmach w tej aplikacji pochodzą z alerts.in.ua (token).',[['Ukraine Alarm','https://map.ukrainealarm.com'],['alerts.in.ua','https://alerts.in.ua']],''],
+ ['EST','Estonia','EE-ALARM','SMS, aplikacje „Eesti app” i „Ole valmis!”, syreny, publiczne media. Cell broadcast planowany od wiosny 2027. Wszystkie oficjalne alerty są też publikowane na kriis.ee.',[['kriis.ee','https://www.kriis.ee/en']],''],
+ ['LVA','Łotwa','Cell broadcast (ABS+)','Komunikaty cell broadcast; przy zagrożeniu w przestrzeni powietrznej żółty (informacja) lub pomarańczowy (natychmiastowe działanie) alert.',[['Straż Pożarna i Ratownictwo (VUGD)','https://www.vugd.gov.lv']],''],
+ ['LTU','Litwa','System ostrzegania i informowania (GPIS)','Cell broadcast w sieciach Bitė, Telia i Tele2 oraz syreny. W telefonie musi być włączona funkcja alertów. Nowa platforma wielokanałowa ma ruszyć w 2028.',[['lt72.lt','https://lt72.lt']],''],
+ ['SVK','Słowacja','Syreny; SK-Alert (w przygotowaniu)','Ostrzeganie syrenami. System SMS SK-Alert był zapowiadany; sprawdź aktualny status w oficjalnych źródłach.',[['Ministerstwo Spraw Wewnętrznych','https://www.minv.sk/?varovanie-obyvatelstva-1']],''],
+ ['HUN','Węgry','SMS lokalizacyjny + aplikacja VESZ','Alert SMS według lokalizacji oraz aplikacja VESZ (bez rejestracji).',[['VESZ (katasztrofavedelem.hu)','https://www.katasztrofavedelem.hu/37/vesz']],''],
+ ['ROU','Rumunia','RO-ALERT','Cell broadcast na telefony w zagrożonym rejonie. Dodatkowo aplikacja DSU.',[['RO-ALERT','https://ro-alert.ro/en/about-ro-alert/'],['Fii pregătit (DSU)','https://fiipregatit.ro/']],''],
+ ['MDA','Mołdawia','MD-ALERT (w budowie)','Rząd zatwierdził koncepcję systemu; ma działać od 2027. Obecnie brak skutecznego krajowego mechanizmu ostrzegania. Informacje: służba IGSU.',[['IGSU','https://igsu.gov.md']],''],
+ ['FIN','Finlandia','112 Suomi + FI-Alert','Aplikacja 112 Suomi, radio, TV, teletekst 112 i syreny. Zapowiadany system FI-Alert (cell broadcast) — sprawdź, czy już działa.',[['112 Suomi','https://112.fi/en/112-suomi-application']],'']
+];
+function renderSys(){$('sysList').innerHTML=SYS.map(x=>`<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font-weight:600">${esc(x[1])} <span class="muted small">· ${esc(x[2])}</span></summary><div class="small" style="margin-top:6px">${esc(x[3])}${x[5]?' '+esc(x[5]):''}<div style="margin-top:4px">${x[4].map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener" style="color:var(--cyan)">${esc(l[0])}</a>`).join(' · ')}</div></div></details>`).join('')}
+renderSys();
 /* ---------- alerty cywilne (alerts.in.ua) ---------- */
 const OBL=[['Автономна Республіка Крим','Krym'],['Вінницька область','Winnicki'],['Волинська область','Wołyński'],['Дніпропетровська область','Dniepropietrowski'],['Донецька область','Doniecki'],['Житомирська область','Żytomierski'],['Закарпатська область','Zakarpacki'],['Запорізька область','Zaporoski'],['Івано-Франківська область','Iwanofrankiwski'],['м. Київ','Kijów (miasto)'],['Київська область','Kijowski'],['Кіровоградська область','Kirowohradzki'],['Луганська область','Ługański'],['Львівська область','Lwowski'],['Миколаївська область','Mikołajowski'],['Одеська область','Odeski'],['Полтавська область','Połtawski'],['Рівненська область','Rówieński'],['м. Севастополь','Sewastopol'],['Сумська область','Sumski'],['Тернопільська область','Tarnopolski'],['Харківська область','Charkowski'],['Херсонська область','Chersoński'],['Хмельницька область','Chmielnicki'],['Черкаська область','Czerkaski'],['Чернівецька область','Czerniowiecki'],['Чернігівська область','Czernihowski']];
 const ATYPE={air_raid:'alarm lotniczy',chemical:'zagrożenie chemiczne',radiation:'zagrożenie radiacyjne',nuclear:'zagrożenie nuklearne',urban_fights:'walki w mieście',artillery_shelling:'ostrzał artyleryjski'};
