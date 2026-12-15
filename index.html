@@ -44,11 +44,33 @@ nav button{flex:1;border:0;border-radius:0;background:none;padding:12px 2px;font
 nav button.on{color:var(--cyan);box-shadow:inset 0 2px 0 var(--cyan)}
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b2c3d;border:1px solid var(--cyan);padding:8px 12px;border-radius:8px;z-index:2000;display:none;max-width:90vw;font-size:12px}
 footer{padding:6px 12px 14px;color:var(--muted);font-size:11px;max-width:1100px;margin:auto}
-.leaflet-container{font:inherit}.leaflet-popup-content{color:#10202e;font-size:12px}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.8)}.leaflet-container{font:inherit;background:#0b1620}.leaflet-popup-content{color:#10202e;font-size:12px}
 nav button{font-size:11px!important}
 .agrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:10px}.at{border:1px solid var(--line);border-radius:8px;padding:8px;background:#0d1722;font-size:12px}.at b{display:block;font-size:13px}.at.al{border-color:#ff5d5d;background:#2a1414}.at.al b{color:#ff9d9d}.at.part{border-color:#c98a2b;background:#2a2112}.at.ok b{color:#9be2bc}
 .at.y{border-color:#b9a22b;background:#26230f}.at small{display:block;color:var(--muted);margin-top:2px}
 .ol{margin:6px 0 0 18px;padding:0}.ol li{margin:4px 0}
+
+/* ===== wygląd v0.3 ===== */
+body{font-size:15px;background:radial-gradient(1100px 480px at 50% -220px,#14344d 0,#0a1018 62%) fixed,#0a1018}
+header{background:linear-gradient(180deg,#0f2436,#0b1420);position:sticky;top:0;z-index:900;box-shadow:0 2px 14px rgba(0,0,0,.4)}
+h1:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);margin-right:9px}
+.panel{border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.28);padding:14px;background:linear-gradient(180deg,#132131,#101b28)}
+.panel h3{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:10px}.panel h3:before{content:"";width:4px;height:16px;border-radius:2px;background:var(--cyan)}
+.small{font-size:13px}table{font-size:13px}
+button,select,input{min-height:42px;font-size:14px}
+button.primary{background:linear-gradient(180deg,#15566c,#10414f)}
+.metric{border-radius:12px;background:linear-gradient(180deg,#132131,#101b28)}.metric b{font-size:21px;color:var(--cyan)}
+nav{background:rgba(11,20,32,.96);backdrop-filter:blur(8px)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 1px 7px}nav button i{font-style:normal;font-size:19px;line-height:1.1}
+#map{position:relative;z-index:0;isolation:isolate;height:58dvh;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#0f1c2a;border-radius:20px;padding:6px 11px;color:var(--text);font-size:13px;cursor:pointer}.chip input{width:auto;min-height:0;margin:0;accent-color:#53d8e8}
+.carto{width:100%;max-width:400px;margin:6px auto 4px;display:block;touch-action:manipulation}
+.ct{cursor:pointer}.ct rect{stroke-width:1.5;transition:filter .15s}.ct text{fill:#e7f0f8;font:600 10.5px system-ui,Arial;pointer-events:none}
+.ct.ok rect{fill:#143a2c;stroke:#2f7a5a}.ct.y rect{fill:#4a4210;stroke:#d9c12e}.ct.part rect{fill:#4d3210;stroke:#f4a63a}.ct.al rect{fill:#5a1a1a;stroke:#ff5d5d}.ct.na rect{fill:#1a2735;stroke:#3a4f64}.ct.na text{fill:#91a4b8}
+.ct.mine rect{stroke:#fff;stroke-dasharray:4 3}.ct.sel rect{stroke:#53d8e8;stroke-width:3}.ct:active rect{filter:brightness(1.4)}
+.lg{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:var(--muted);margin:2px 0 6px}.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1.5px solid}
+.lg .c-ok{background:#143a2c;border-color:#2f7a5a}.lg .c-y{background:#4a4210;border-color:#d9c12e}.lg .c-part{background:#4d3210;border-color:#f4a63a}.lg .c-al{background:#5a1a1a;border-color:#ff5d5d}.lg .c-na{background:#1a2735;border-color:#3a4f64}
+.detail{min-height:38px;text-align:center}
 @media(min-width:900px){#t-sky.active{display:grid;grid-template-columns:1fr 1fr;gap:10px}#t-sky .panel{margin:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -64,6 +86,7 @@ nav button{font-size:11px!important}
  <div class="row"><input id="lat" inputmode="decimal" placeholder="szer. (lat)"><input id="lon" inputmode="decimal" placeholder="dł. (lon)"><button id="setObs">Ustaw</button><button id="gps">📍 GPS</button></div>
  <div class="row"><label>Satelity <select id="grp"></select></label><label>Promień nadajników <select id="rad"><option value="5">5</option><option value="10" selected>10</option><option value="25">25</option></select> km</label></div>
  <div class="row"><input id="ocid" type="password" autocomplete="off" placeholder="Token OpenCellID (opcjonalnie, darmowy)"><button id="ocidSave">Zapisz</button></div>
+ <div class="row"><input id="cartoKey" type="password" autocomplete="off" placeholder="Klucz CARTO (opcjonalnie, ładniejsza mapa)"><button id="cartoSave">Zapisz</button></div>
  <div class="row"><button id="refresh" class="primary">Odśwież wszystkie dane</button></div>
  <div class="muted small">Twoja pozycja zostaje w przeglądarce (localStorage). Do serwerów publicznych (Overpass, OpenCellID) wysyłany jest tylko prostokąt obszaru wokół niej.</div>
 </details>
@@ -75,6 +98,9 @@ nav button{font-size:11px!important}
   <div class="metric"><b id="mMasts">–</b><span>Maszty w promieniu</span></div>
   <div class="metric"><b id="mKp">–</b><span>Indeks Kp</span></div>
   <div class="metric"><b id="mTle" style="font-size:14px">–</b><span>Źródło orbit</span></div>
+ </div>
+ <div class="chips" id="layerChips">
+  <label class="chip"><input type="checkbox" data-l="mast" checked>Maszty</label><label class="chip"><input type="checkbox" data-l="sat" checked>Satelity</label><label class="chip"><input type="checkbox" data-l="help" checked>Punkty pomocy</label><label class="chip"><input type="checkbox" data-l="alert" checked>Alarmy UA</label><label class="chip"><input type="checkbox" data-l="cell" checked>OpenCellID</label>
  </div>
  <div id="map"></div>
  <div class="legend">
@@ -140,6 +166,9 @@ nav button{font-size:11px!important}
  <div class="panel">
   <h3>Ostrzeżenia IMGW (Polska)</h3>
   <div id="imInfo" class="muted small">Ładowanie…</div>
+  <svg id="plMap" class="carto" role="img" aria-label="Mapa schematyczna województw z ostrzeżeniami IMGW"></svg>
+  <div class="lg"><span><i class="c-ok"></i>brak</span><span><i class="c-y"></i>stopień 1</span><span><i class="c-part"></i>stopień 2</span><span><i class="c-al"></i>stopień 3</span><span><i class="c-na"></i>brak danych</span></div>
+  <div id="plDetail" class="muted small detail">Dotknij województwa, aby zobaczyć szczegóły. Przerywana ramka = Twoje województwo.</div>
   <div id="imList" class="agrid" style="grid-template-columns:1fr"></div>
   <div class="muted small" style="margin-top:8px">Źródło: publiczne API IMGW-PIB. Pełne ostrzeżenia: <a href="https://meteo.imgw.pl/" target="_blank" rel="noopener" style="color:var(--cyan)">meteo.imgw.pl</a></div>
  </div>
@@ -159,6 +188,9 @@ nav button{font-size:11px!important}
   <div class="muted small">Darmowy token (użytek niekomercyjny): <a href="https://alerts.in.ua/api-request" target="_blank" rel="noopener" style="color:var(--cyan)">alerts.in.ua/api-request</a>. Dane pochodzą z oficjalnych komunikatów o alarmach; aplikacja niczego nie wykrywa ani nie śledzi.</div>
   <div class="row"><label>Powiadom o zmianie <select id="alWatch"></select></label><button id="alNotify">Włącz powiadomienia</button></div>
   <div id="alInfo" class="muted small">Wpisz token, aby zobaczyć stan alarmów.</div>
+  <svg id="uaMap" class="carto" role="img" aria-label="Mapa schematyczna obwodów Ukrainy z alarmami"></svg>
+  <div class="lg"><span><i class="c-ok"></i>brak alarmu</span><span><i class="c-part"></i>alarm lokalny</span><span><i class="c-al"></i>alarm w całym obwodzie</span><span><i class="c-na"></i>brak danych</span></div>
+  <div id="uaDetail" class="muted small detail">Schemat nie jest w skali – kafelki odpowiadają położeniu obwodów. Dotknij kafelka po szczegóły.</div>
   <div id="alGrid" class="agrid"></div>
   <div class="notice" style="margin-top:10px">Brak alarmu w aplikacji nie oznacza bezpieczeństwa. Zawsze kieruj się oficjalnymi komunikatami i syrenami. Powiadomienia działają tylko, gdy strona jest otwarta.</div>
  </div>
@@ -189,7 +221,7 @@ nav button{font-size:11px!important}
 <footer>ORBIT v0.2 · wyłącznie publiczne dane (CelesTrak, SatNOGS, OpenStreetMap/Overpass, OpenCellID, NOAA SWPC). Aplikacja nie odbiera sygnałów RF i nie lokalizuje urządzeń ani osób. Dane z OSM i OpenCellID są niepełne i mogą być nieaktualne.</footer>
 
 <nav>
- <button data-tab="map" class="on">Mapa</button><button data-tab="sky">Niebo</button><button data-tab="tx">Nadajniki</button><button data-tab="rad">Radio</button><button data-tab="alert">Alerty</button><button data-tab="sim">Symulator</button>
+ <button data-tab="map" class="on"><i>🗺️</i>Mapa</button><button data-tab="sky"><i>🛰️</i>Niebo</button><button data-tab="tx"><i>📡</i>Nadajniki</button><button data-tab="rad"><i>☀️</i>Radio</button><button data-tab="alert"><i>🚨</i>Alerty</button><button data-tab="sim"><i>🧪</i>Symulator</button>
 </nav>
 <div id="toast"></div>
 
@@ -235,6 +267,7 @@ let obs=store.get('orbit.obs',{lat:52.2297,lon:21.0122,name:'domyślnie: Warszaw
 let grp=store.get('orbit.grp','stations');
 let radius=store.get('orbit.rad',10);
 let ocidTok=store.get('orbit.ocid','');
+let cartoKey=store.get('orbit.carto','');
 let sats=[],vis=[],sel=null,cur='map',masts=[],cells=[],map=null;
 const satMk=new Map();let mapLayers={};
 
@@ -346,6 +379,7 @@ $('rad').onchange=e=>{radius=+e.target.value;store.set('orbit.rad',radius);if(ma
 $('setObs').onclick=()=>{if(setObs($('lat').value.replace(',','.'),$('lon').value.replace(',','.'),'ręcznie')){loadMasts();loadCells();tick(true)}};
 $('gps').onclick=()=>{if(!navigator.geolocation){toast('Brak geolokalizacji w tej przeglądarce');return}toast('Pobieram pozycję…');navigator.geolocation.getCurrentPosition(p=>{setObs(p.coords.latitude,p.coords.longitude,'GPS ±'+Math.round(p.coords.accuracy)+' m');loadMasts();loadCells();tick(true)},e=>toast('GPS: '+e.message+' (wymaga HTTPS i zgody)'),{timeout:15000,maximumAge:60000})};
 $('ocid').value=ocidTok;$('ocidSave').onclick=()=>{ocidTok=$('ocid').value.trim();store.set('orbit.ocid',ocidTok);loadCells()};
+$('cartoKey').value=cartoKey;$('cartoSave').onclick=()=>{cartoKey=$('cartoKey').value.trim();store.set('orbit.carto',cartoKey);if(mapLayers.tiles){mapLayers.tiles.setUrl(tileUrl());map.attributionControl&&(map.attributionControl._attributions={},map.attributionControl.addAttribution(tileAttr()))}toast(cartoKey?'Zapisano klucz CARTO':'Używam kafelków OpenStreetMap')};
 $('refresh').onclick=()=>{loadGroup(true);loadMasts();loadCells();loadSpace();loadAlerts();loadIMGW();toast('Odświeżam dane…')};
 
 /* ---------- symulator (oryginalny v0.1, dane syntetyczne) ---------- */
@@ -376,7 +410,7 @@ let wojPick=store.get('orbit.woj','auto'),imWarn=[];
 $('wojSel').innerHTML='<option value="auto">wg mojej lokalizacji (przybliżenie)</option>'+WOJ.map(w=>`<option value="${w[0]}">${esc(w[1])} (ustaw mapę na stolicę)</option>`).join('');$('wojSel').value=wojPick;
 function curWoj(){if(wojPick!=='auto')return WOJ.find(w=>w[0]===wojPick);let b=null,bd=1e9;for(const w of WOJ){const d=km(obs.lat,obs.lon,w[2],w[3]);if(d<bd){bd=d;b=w}}return b}
 $('wojSel').onchange=e=>{wojPick=e.target.value;store.set('orbit.woj',wojPick);const w=curWoj();if(wojPick!=='auto'){setObs(w[2],w[3],'woj. '+w[1]+' (stolica)');loadMasts();loadCells();tick(true)}renderIMGW()};
-function renderIMGW(){const w=curWoj();$('wojInfo').textContent=wojPick==='auto'?'Wykryto najbliższe województwo: '+w[1]+' (przybliżenie na podstawie najbliższej stolicy – wybierz ręcznie, jeśli to błąd).':'Wybrano: '+w[1]+'. Pozycja ustawiona na stolicę województwa; dokładną pozycję ustawisz przez GPS w ⚙.';
+function renderIMGW(){const w=curWoj();renderPlCarto();$('wojInfo').textContent=wojPick==='auto'?'Wykryto najbliższe województwo: '+w[1]+' (przybliżenie na podstawie najbliższej stolicy – wybierz ręcznie, jeśli to błąd).':'Wybrano: '+w[1]+'. Pozycja ustawiona na stolicę województwa; dokładną pozycję ustawisz przez GPS w ⚙.';
  if(!imWarn)return;const mine=imWarn.filter(x=>x.w.has(w[0])),others=imWarn.filter(x=>!x.w.has(w[0]));
  $('imInfo').innerHTML=`${imWarn.length} aktywnych ostrzeżeń w kraju, <b>${mine.length}</b> dla województwa ${esc(w[1])}.`;
  const card=x=>`<div class="at ${x.lv>=3?'al':x.lv===2?'part':'y'}"><b>${esc(x.name)} · stopień ${esc(x.lv||'?')} ${x.hydro?'(hydro)':'(meteo)'}</b>${esc(x.from)} – ${esc(x.to)}${x.desc?'<small>'+esc(x.desc.slice(0,220))+'</small>':''}</div>`;
@@ -399,6 +433,21 @@ async function loadHelp(){const R=Math.min(radius,10);const dLat=R/111,dLon=R/(1
 $('hlpBtn').onclick=loadHelp;
 $('hlpList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||!map)return;const h=hlp[+tr.dataset.i];showTab('map');setTimeout(()=>map.setView([h.lat,h.lon],16),80)});
 
+/* ---------- wizualizacje: kartogramy ---------- */
+const UA={'Волинська область':['Wołyń',0,0,50.75,25.33],'Рівненська область':['Równe',1,0,50.62,26.25],'Житомирська область':['Żytom.',2,0,50.25,28.66],'Чернігівська область':['Czernih.',3,0,51.49,31.29],'Сумська область':['Sumy',4,0,50.91,34.80],'Львівська область':['Lwów',0,1,49.84,24.03],'Тернопільська область':['Tarnopol',1,1,49.55,25.59],'Хмельницька область':['Chmiel.',2,1,49.42,26.98],'Київська область':['Kijów ob.',3,1,49.80,30.12],'Полтавська область':['Połtawa',4,1,49.59,34.55],'Харківська область':['Charków',5,1,49.99,36.23],'Закарпатська область':['Zakarp.',0,2,48.62,22.30],'Івано-Франківська область':['Iw.-Fr.',1,2,48.92,24.71],'Вінницька область':['Winnica',2,2,49.23,28.47],'м. Київ':['Kijów',3,2,50.45,30.52],'Черкаська область':['Czerkasy',4,2,49.44,32.06],'Дніпропетровська область':['Dniepr',5,2,48.46,35.05],'Луганська область':['Ługańsk',6,2,48.57,39.31],'Чернівецька область':['Czerniow.',1,3,48.29,25.94],'Кіровоградська область':['Kirowoh.',4,3,48.51,32.26],'Запорізька область':['Zaporoże',5,3,47.84,35.14],'Донецька область':['Donieck',6,3,48.00,37.80],'Одеська область':['Odessa',2,4,46.48,30.73],'Миколаївська область':['Mikoł.',3,4,46.97,32.00],'Херсонська область':['Chersoń',4,4,46.64,32.62],'Автономна Республіка Крим':['Krym',5,4,44.95,34.10],'м. Севастополь':['Sewast.',4,5,44.62,33.52]};
+const PLG={'32':['Zach.-pom.',0,0],'22':['Pomorskie',1,0],'28':['Warm.-maz.',2,0],'20':['Podlaskie',3,0],'08':['Lubuskie',0,1],'04':['Kuj.-pom.',1,1],'14':['Mazowieckie',2,1],'06':['Lubelskie',3,1],'02':['Dolnośl.',0,2],'30':['Wielkop.',1,2],'10':['Łódzkie',2,2],'26':['Święt.',3,2],'16':['Opolskie',1,3],'24':['Śląskie',2,3],'12':['Małop.',3,3],'18':['Podkarp.',3,4]};
+function carto(svg,items,w,h){const g=5;let mc=0,mr=0;items.forEach(i=>{mc=Math.max(mc,i.c);mr=Math.max(mr,i.r)});svg.setAttribute('viewBox',`0 0 ${(mc+1)*(w+g)-g} ${(mr+1)*(h+g)-g}`);
+ svg.innerHTML=items.map(i=>`<g class="ct ${i.cls}" data-id="${esc(i.id)}" transform="translate(${i.c*(w+g)},${i.r*(h+g)})"><rect width="${w}" height="${h}" rx="9"/><text x="${w/2}" y="${h/2+4}" text-anchor="middle">${esc(i.lab)}</text></g>`).join('')}
+function pickTile(svg,id){svg.querySelectorAll('.ct').forEach(g=>g.classList.toggle('sel',g.dataset.id===id))}
+let uaStatus=null,plSel=null,uaSel=null;
+function renderPlCarto(){const mine=curWoj()[0];const items=Object.entries(PLG).map(([k,v])=>{let cls='na';if(imWarn){const lv=Math.max(0,...imWarn.filter(x=>x.w.has(k)).map(x=>x.lv||1));cls=lv>=3?'al':lv===2?'part':lv===1?'y':'ok'}return{id:k,lab:v[0],c:v[1],r:v[2],cls:cls+(k===mine?' mine':'')}});carto($('plMap'),items,74,46);if(plSel)pickTile($('plMap'),plSel)}
+$('plMap').addEventListener('click',e=>{const g=e.target.closest('.ct');if(!g)return;plSel=g.dataset.id;pickTile($('plMap'),plSel);const w=WOJ.find(q=>q[0]===plSel);const ws=imWarn?imWarn.filter(x=>x.w.has(plSel)):null;
+ $('plDetail').innerHTML=ws==null?'<b>'+esc(w[1])+'</b>: brak danych IMGW (jeszcze nie pobrano).':ws.length?'<b>'+esc(w[1])+'</b>: '+ws.map(x=>esc(x.name)+' (st. '+esc(x.lv||'?')+')').join(', '):'<b>'+esc(w[1])+'</b>: brak ostrzeżeń IMGW.'});
+function renderUaCarto(){const items=Object.entries(UA).map(([k,v])=>({id:k,lab:v[0],c:v[1],r:v[2],cls:uaStatus?uaStatus[k].k:'na'}));carto($('uaMap'),items,56,44);if(uaSel)pickTile($('uaMap'),uaSel)}
+$('uaMap').addEventListener('click',e=>{const g=e.target.closest('.ct');if(!g)return;uaSel=g.dataset.id;pickTile($('uaMap'),uaSel);const o=OBL.find(q=>q[0]===uaSel);$('uaDetail').innerHTML=uaStatus?'<b>'+esc(o[1])+'</b>: '+esc(uaStatus[uaSel].txt):'<b>'+esc(o[1])+'</b>: brak danych (wpisz token alerts.in.ua).'});
+function updateAlertMarkers(){if(!window.L||!map||!mapLayers.alert||!uaStatus)return;mapLayers.alert.clearLayers();OBL.forEach(o=>{const g=UA[o[0]],s=uaStatus[o[0]];if(!g||!s)return;const col={ok:'#73d6a0',part:'#f4a63a',al:'#ff5d5d'}[s.k];L.circleMarker([g[3],g[4]],{radius:s.k==='ok'?5:s.k==='part'?9:12,color:'#07101a',weight:1,fillColor:col,fillOpacity:s.k==='ok'?.55:.85}).bindTooltip(esc(o[1])+': '+esc(s.txt)).addTo(mapLayers.alert)})}
+document.querySelectorAll('#layerChips input').forEach(cb=>cb.onchange=()=>{const l=mapLayers[cb.dataset.l];if(!map||!l)return;cb.checked?map.addLayer(l):map.removeLayer(l)});
+
 /* ---------- alerty cywilne (alerts.in.ua) ---------- */
 const OBL=[['Автономна Республіка Крим','Krym'],['Вінницька область','Winnicki'],['Волинська область','Wołyński'],['Дніпропетровська область','Dniepropietrowski'],['Донецька область','Doniecki'],['Житомирська область','Żytomierski'],['Закарпатська область','Zakarpacki'],['Запорізька область','Zaporoski'],['Івано-Франківська область','Iwanofrankiwski'],['м. Київ','Kijów (miasto)'],['Київська область','Kijowski'],['Кіровоградська область','Kirowohradzki'],['Луганська область','Ługański'],['Львівська область','Lwowski'],['Миколаївська область','Mikołajowski'],['Одеська область','Odeski'],['Полтавська область','Połtawski'],['Рівненська область','Rówieński'],['м. Севастополь','Sewastopol'],['Сумська область','Sumski'],['Тернопільська область','Tarnopolski'],['Харківська область','Charkowski'],['Херсонська область','Chersoński'],['Хмельницька область','Chmielnicki'],['Черкаська область','Czerkaski'],['Чернівецька область','Czerniowiecki'],['Чернігівська область','Czernihowski']];
 const ATYPE={air_raid:'alarm lotniczy',chemical:'zagrożenie chemiczne',radiation:'zagrożenie radiacyjne',nuclear:'zagrożenie nuklearne',urban_fights:'walki w mieście',artillery_shelling:'ostrzał artyleryjski'};
@@ -406,7 +455,9 @@ let alTok=store.get('orbit.alTok',''),alWatch=store.get('orbit.alWatch','none'),
 $('alWatch').innerHTML='<option value="none">nie powiadamiaj</option><option value="all">wszystkie obwody</option>'+OBL.slice().sort((a,b)=>a[1].localeCompare(b[1],'pl')).map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');$('alWatch').value=alWatch;$('alTok').value=alTok;
 function alState(list,name){const a=list.filter(x=>x.location_oblast===name);if(!a.length)return{k:'ok',txt:'brak alarmu'};const whole=a.some(x=>x.location_type==='oblast');const types=[...new Set(a.map(x=>ATYPE[x.alert_type]||x.alert_type))].join(', ');return whole?{k:'al',txt:'ALARM w całym obwodzie · '+types}:{k:'part',txt:'alarm lokalny ('+a.length+' obszarów) · '+types}}
 function renderAlerts(list,meta){const st={};OBL.forEach(o=>st[o[0]]=alState(list,o[0]));
- $('alGrid').innerHTML=OBL.slice().sort((a,b)=>({al:0,part:1,ok:2}[st[a[0]].k]-{al:0,part:1,ok:2}[st[b[0]].k])||a[1].localeCompare(b[1],'pl')).map(o=>`<div class="at ${st[o[0]].k}"><b>${esc(o[1])}</b>${esc(st[o[0]].txt)}</div>`).join('');
+ uaStatus=st;renderUaCarto();updateAlertMarkers();
+ const hot=OBL.filter(o=>st[o[0]].k!=='ok').sort((a,b)=>({al:0,part:1}[st[a[0]].k]-{al:0,part:1}[st[b[0]].k])||a[1].localeCompare(b[1],'pl'));
+ $('alGrid').innerHTML=hot.length?hot.map(o=>`<div class="at ${st[o[0]].k}"><b>${esc(o[1])}</b>${esc(st[o[0]].txt)}</div>`).join(''):'<div class="at ok" style="grid-column:1/-1"><b>Brak alarmów w żadnym obwodzie</b></div>';
  const n=OBL.filter(o=>st[o[0]].k!=='ok').length;const up=meta&&meta.last_updated_at?new Date(meta.last_updated_at):null;const old=up&&Date.now()-up>5*60000;
  $('alInfo').innerHTML=`Obwody z alarmem: <b>${n}</b> z ${OBL.length}.${up?' Dane z '+up.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+(old?' <b style="color:var(--amber)">(nieaktualne!)</b>':''):''}`;
  if(alPrev){OBL.forEach(o=>{if(alWatch!=='all'&&alWatch!==o[0])return;if(alWatch==='none')return;const was=alPrev[o[0]],now=st[o[0]].k;if(was!==now){const msg=now==='ok'?'Odwołano alarm: '+o[1]:'ALARM: '+o[1]+' – '+st[o[0]].txt;toast(msg);try{navigator.vibrate&&navigator.vibrate(now==='ok'?[100]:[300,150,300,150,300])}catch(e){}try{if(window.Notification&&Notification.permission==='granted')new Notification('ORBIT',{body:msg})}catch(e){}}})}
@@ -421,12 +472,14 @@ $('alNotify').onclick=async()=>{try{if(!window.Notification){toast('Ta przegląd
 
 /* ---------- start ---------- */
 function loadScript(urls){return new Promise(res=>{let i=0;(function next(){if(i>=urls.length)return res(false);const s=document.createElement('script');s.src=urls[i++];s.onload=()=>res(true);s.onerror=()=>{s.remove();next()};document.head.appendChild(s)})()})}
+function tileUrl(){return cartoKey?'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key='+encodeURIComponent(cartoKey):'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
+function tileAttr(){return cartoKey?'© OpenStreetMap contributors © CARTO':'© OpenStreetMap contributors'}
 function initMap(){if(!window.L){$('mapMsg').textContent='Biblioteka mapy (Leaflet) nie załadowała się — listy i widok nieba działają normalnie.';$('map').style.display='none';return}
  map=L.map('map',{zoomControl:true,attributionControl:true}).setView([obs.lat,obs.lon],11);
- L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:18,attribution:'© OpenStreetMap contributors © CARTO'}).addTo(map);
+ mapLayers.tiles=L.tileLayer(tileUrl(),{maxZoom:18,attribution:tileAttr()}).addTo(map);
  mapLayers.ring=L.circle([obs.lat,obs.lon],{radius:radius*1000,color:'#53d8e8',weight:1,fill:false,dashArray:'4 6'}).addTo(map);
  mapLayers.obs=L.circleMarker([obs.lat,obs.lon],{radius:6,color:'#fff',weight:2,fillColor:'#53d8e8',fillOpacity:1}).addTo(map).bindTooltip('Ty');
- mapLayers.mast=L.layerGroup().addTo(map);mapLayers.cell=L.layerGroup().addTo(map);mapLayers.track=L.layerGroup().addTo(map);mapLayers.sat=L.layerGroup().addTo(map);mapLayers.help=L.layerGroup().addTo(map)}
+ mapLayers.mast=L.layerGroup().addTo(map);mapLayers.cell=L.layerGroup().addTo(map);mapLayers.track=L.layerGroup().addTo(map);mapLayers.sat=L.layerGroup().addTo(map);mapLayers.help=L.layerGroup().addTo(map);mapLayers.alert=L.layerGroup().addTo(map)}
 (async function main(){
  devConn();setSrc('Biblioteki','wait','ładowanie Leaflet i SGP4…');
  const timeout=new Promise(r=>setTimeout(r,10000));
@@ -434,7 +487,7 @@ function initMap(){if(!window.L){$('mapMsg').textContent='Biblioteka mapy (Leafl
  setSrc('Biblioteki',window.L&&window.satellite?'ok':'err','Leaflet: '+(window.L?'tak':'NIE')+' · SGP4: '+(window.satellite?'tak':'NIE (propagator uproszczony)'));
  initMap();setObs(obs.lat,obs.lon,obs.name);$('livePill').textContent='LIVE';$('livePill').className='pill';
  await Promise.all([loadGroup(false),loadMasts(),loadCells(),loadSpace()]);
- startAlerts();loadIMGW();setInterval(()=>{if(!document.hidden)loadIMGW()},600000);setInterval(()=>tick(false),1000);
+ renderPlCarto();renderUaCarto();startAlerts();loadIMGW();setInterval(()=>{if(!document.hidden)loadIMGW()},600000);setInterval(()=>tick(false),1000);
 })();
 </script>
 </body>
