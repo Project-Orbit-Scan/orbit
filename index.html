@@ -71,6 +71,8 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
 .lg{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:var(--muted);margin:2px 0 6px}.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1.5px solid}
 .lg .c-ok{background:#143a2c;border-color:#2f7a5a}.lg .c-y{background:#4a4210;border-color:#d9c12e}.lg .c-part{background:#4d3210;border-color:#f4a63a}.lg .c-al{background:#5a1a1a;border-color:#ff5d5d}.lg .c-na{background:#1a2735;border-color:#3a4f64}
 .detail{min-height:38px;text-align:center}
+.geo{display:none;height:330px;border-radius:12px;border:1px solid var(--line);background:#0b1620;margin:6px 0}
+.leaflet-tooltip.rlab{background:none;border:0;box-shadow:none;color:#e7f0f8;font:600 10px system-ui,Arial;text-shadow:0 0 3px #000,0 0 3px #000,0 0 4px #000;padding:0}.leaflet-tooltip.rlab:before{display:none}
 @media(min-width:900px){#t-sky.active{display:grid;grid-template-columns:1fr 1fr;gap:10px}#t-sky .panel{margin:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -166,6 +168,7 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
  <div class="panel">
   <h3>Ostrzeżenia IMGW (Polska)</h3>
   <div id="imInfo" class="muted small">Ładowanie…</div>
+  <div id="plGeo" class="geo"></div>
   <svg id="plMap" class="carto" role="img" aria-label="Mapa schematyczna województw z ostrzeżeniami IMGW"></svg>
   <div class="lg"><span><i class="c-ok"></i>brak</span><span><i class="c-y"></i>stopień 1</span><span><i class="c-part"></i>stopień 2</span><span><i class="c-al"></i>stopień 3</span><span><i class="c-na"></i>brak danych</span></div>
   <div id="plDetail" class="muted small detail">Dotknij województwa, aby zobaczyć szczegóły. Przerywana ramka = Twoje województwo.</div>
@@ -188,6 +191,7 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
   <div class="muted small">Darmowy token (użytek niekomercyjny): <a href="https://alerts.in.ua/api-request" target="_blank" rel="noopener" style="color:var(--cyan)">alerts.in.ua/api-request</a>. Dane pochodzą z oficjalnych komunikatów o alarmach; aplikacja niczego nie wykrywa ani nie śledzi.</div>
   <div class="row"><label>Powiadom o zmianie <select id="alWatch"></select></label><button id="alNotify">Włącz powiadomienia</button></div>
   <div id="alInfo" class="muted small">Wpisz token, aby zobaczyć stan alarmów.</div>
+  <div id="uaGeo" class="geo"></div>
   <svg id="uaMap" class="carto" role="img" aria-label="Mapa schematyczna obwodów Ukrainy z alarmami"></svg>
   <div class="lg"><span><i class="c-ok"></i>brak alarmu</span><span><i class="c-part"></i>alarm lokalny</span><span><i class="c-al"></i>alarm w całym obwodzie</span><span><i class="c-na"></i>brak danych</span></div>
   <div id="uaDetail" class="muted small detail">Schemat nie jest w skali – kafelki odpowiadają położeniu obwodów. Dotknij kafelka po szczegóły.</div>
@@ -371,7 +375,7 @@ async function loadSpace(){setSrc('NOAA SWPC','wait','pobieranie…');let ok=0,e
 function devConn(){const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;$('devConn').innerHTML=c?`Typ: <b>${esc(c.type||'n/d')}</b> · klasa: <b>${esc(c.effectiveType||'n/d')}</b> · downlink: <b>${esc(c.downlink??'n/d')} Mb/s</b> · RTT: <b>${esc(c.rtt??'n/d')} ms</b>${c.saveData?' · tryb oszczędzania':''}`:'Ta przeglądarka nie udostępnia Network Information API (np. Safari/iOS).'}
 
 /* ---------- UI ---------- */
-function showTab(t){cur=t;document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.id==='t-'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='map'&&map)setTimeout(()=>{map.invalidateSize();updateMapSats()},50);if(t==='sky'){lastKey='';setTimeout(()=>{drawSky();renderSkyList()},30)}if(t==='sim')Sim.show();else Sim.hide();window.scrollTo(0,0)}
+function showTab(t){cur=t;document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.id==='t-'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='map'&&map)setTimeout(()=>{map.invalidateSize();updateMapSats()},50);if(t==='sky'){lastKey='';setTimeout(()=>{drawSky();renderSkyList()},30)}if(t==='alert')ensureGeo();if(t==='sim')Sim.show();else Sim.hide();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 $('grp').innerHTML=GROUPS.map(g=>`<option value="${g[0]}">${g[1]}</option>`).join('');$('grp').value=grp;$('rad').value=String(radius);
 $('grp').onchange=e=>{grp=e.target.value;store.set('orbit.grp',grp);loadGroup(false)};
@@ -440,14 +444,42 @@ function carto(svg,items,w,h){const g=5;let mc=0,mr=0;items.forEach(i=>{mc=Math.
  svg.innerHTML=items.map(i=>`<g class="ct ${i.cls}" data-id="${esc(i.id)}" transform="translate(${i.c*(w+g)},${i.r*(h+g)})"><rect width="${w}" height="${h}" rx="9"/><text x="${w/2}" y="${h/2+4}" text-anchor="middle">${esc(i.lab)}</text></g>`).join('')}
 function pickTile(svg,id){svg.querySelectorAll('.ct').forEach(g=>g.classList.toggle('sel',g.dataset.id===id))}
 let uaStatus=null,plSel=null,uaSel=null;
-function renderPlCarto(){const mine=curWoj()[0];const items=Object.entries(PLG).map(([k,v])=>{let cls='na';if(imWarn){const lv=Math.max(0,...imWarn.filter(x=>x.w.has(k)).map(x=>x.lv||1));cls=lv>=3?'al':lv===2?'part':lv===1?'y':'ok'}return{id:k,lab:v[0],c:v[1],r:v[2],cls:cls+(k===mine?' mine':'')}});carto($('plMap'),items,74,46);if(plSel)pickTile($('plMap'),plSel)}
-$('plMap').addEventListener('click',e=>{const g=e.target.closest('.ct');if(!g)return;plSel=g.dataset.id;pickTile($('plMap'),plSel);const w=WOJ.find(q=>q[0]===plSel);const ws=imWarn?imWarn.filter(x=>x.w.has(plSel)):null;
- $('plDetail').innerHTML=ws==null?'<b>'+esc(w[1])+'</b>: brak danych IMGW (jeszcze nie pobrano).':ws.length?'<b>'+esc(w[1])+'</b>: '+ws.map(x=>esc(x.name)+' (st. '+esc(x.lv||'?')+')').join(', '):'<b>'+esc(w[1])+'</b>: brak ostrzeżeń IMGW.'});
-function renderUaCarto(){const items=Object.entries(UA).map(([k,v])=>({id:k,lab:v[0],c:v[1],r:v[2],cls:uaStatus?uaStatus[k].k:'na'}));carto($('uaMap'),items,56,44);if(uaSel)pickTile($('uaMap'),uaSel)}
-$('uaMap').addEventListener('click',e=>{const g=e.target.closest('.ct');if(!g)return;uaSel=g.dataset.id;pickTile($('uaMap'),uaSel);const o=OBL.find(q=>q[0]===uaSel);$('uaDetail').innerHTML=uaStatus?'<b>'+esc(o[1])+'</b>: '+esc(uaStatus[uaSel].txt):'<b>'+esc(o[1])+'</b>: brak danych (wpisz token alerts.in.ua).'});
+function plCls(k){if(!imWarn)return 'na';const lv=Math.max(0,...imWarn.filter(x=>x.w.has(k)).map(x=>x.lv||1));return lv>=3?'al':lv===2?'part':lv===1?'y':'ok'}
+function renderPlCarto(){const mine=curWoj()[0];const items=Object.entries(PLG).map(([k,v])=>({id:k,lab:v[0],c:v[1],r:v[2],cls:plCls(k)+(k===mine?' mine':'')}));carto($('plMap'),items,74,46);if(plSel)pickTile($('plMap'),plSel);refreshGeo()}
+function selectPl(id){plSel=id;pickTile($('plMap'),id);const w=WOJ.find(q=>q[0]===id);const ws=imWarn?imWarn.filter(x=>x.w.has(id)):null;
+ $('plDetail').innerHTML=ws==null?'<b>'+esc(w[1])+'</b>: brak danych IMGW (jeszcze nie pobrano).':ws.length?'<b>'+esc(w[1])+'</b>: '+ws.map(x=>esc(x.name)+' (st. '+esc(x.lv||'?')+')').join(', '):'<b>'+esc(w[1])+'</b>: brak ostrzeżeń IMGW.';refreshGeo()}
+$('plMap').addEventListener('click',e=>{const g=e.target.closest('.ct');if(g)selectPl(g.dataset.id)});
+function uaCls(k){return uaStatus&&uaStatus[k]?uaStatus[k].k:'na'}
+function renderUaCarto(){const items=Object.entries(UA).map(([k,v])=>({id:k,lab:v[0],c:v[1],r:v[2],cls:uaCls(k)}));carto($('uaMap'),items,56,44);if(uaSel)pickTile($('uaMap'),uaSel);refreshGeo()}
+function selectUa(id){uaSel=id;pickTile($('uaMap'),id);const o=OBL.find(q=>q[0]===id);$('uaDetail').innerHTML=uaStatus?'<b>'+esc(o[1])+'</b>: '+esc(uaStatus[id].txt):'<b>'+esc(o[1])+'</b>: brak danych (wpisz token alerts.in.ua).';refreshGeo()}
+$('uaMap').addEventListener('click',e=>{const g=e.target.closest('.ct');if(g)selectUa(g.dataset.id)});
 function updateAlertMarkers(){if(!window.L||!map||!mapLayers.alert||!uaStatus)return;mapLayers.alert.clearLayers();OBL.forEach(o=>{const g=UA[o[0]],s=uaStatus[o[0]];if(!g||!s)return;const col={ok:'#73d6a0',part:'#f4a63a',al:'#ff5d5d'}[s.k];L.circleMarker([g[3],g[4]],{radius:s.k==='ok'?5:s.k==='part'?9:12,color:'#07101a',weight:1,fillColor:col,fillOpacity:s.k==='ok'?.55:.85}).bindTooltip(esc(o[1])+': '+esc(s.txt)).addTo(mapLayers.alert)})}
 document.querySelectorAll('#layerChips input').forEach(cb=>cb.onchange=()=>{const l=mapLayers[cb.dataset.l];if(!map||!l)return;cb.checked?map.addLayer(l):map.removeLayer(l)});
 
+/* ---------- mapy regionów (granice GeoJSON ładowane z sieci, kartogram jako zapas) ---------- */
+const GEO={pl:null,ua:null};let geoTried=false;
+const PLURL=['https://raw.githubusercontent.com/andilabs/polska-wojewodztwa-geojson/master/polska-wojewodztwa.geojson','https://raw.githubusercontent.com/andilabs/polska-wojewodztwa-geojson/main/polska-wojewodztwa.geojson','https://raw.githubusercontent.com/ppatrzyk/polska-geojson/master/wojewodztwa/wojewodztwa-medium.geojson'];
+const UAQ='where=1%3D1&outFields=*&outSR=4326&geometryPrecision=3&maxAllowableOffset=0.02&f=geojson';
+const UAURL=['https://services3.arcgis.com/iuNbZYJOrAYBrPyC/ArcGIS/rest/services/oblasts/FeatureServer/0/query?'+UAQ,'https://gis.wfp.org/arcgis/rest/services/Hosted/UKR_Admin1_Oblast/FeatureServer/0/query?'+UAQ];
+async function fetchGeo(urls){let err='';for(const u of urls){try{const j=await(await getR(u,60000)).json();if(!j||!Array.isArray(j.features)||j.features.length<10)throw new Error('nieoczekiwana struktura');let c=j.features[0].geometry.coordinates;while(Array.isArray(c[0]))c=c[0];if(Math.abs(c[0])>180||Math.abs(c[1])>90)throw new Error('współrzędne nie są w WGS84');return j}catch(e){err=e.message+' ('+new URL(u).hostname+')'}}throw new Error(err)}
+function ringHas(r,x,y){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function polyHas(p,x,y){if(!ringHas(p[0],x,y))return false;for(let k=1;k<p.length;k++)if(ringHas(p[k],x,y))return false;return true}
+function featHas(f,x,y){const g=f.geometry;if(!g)return false;const ps=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];return ps.some(p=>polyHas(p,x,y))}
+function bboxArea(f){let a=1e9,b=1e9,c=-1e9,d=-1e9;(function w(cs){if(typeof cs[0]==='number'){a=Math.min(a,cs[0]);c=Math.max(c,cs[0]);b=Math.min(b,cs[1]);d=Math.max(d,cs[1])}else cs.forEach(w)})(f.geometry.coordinates);return(c-a)*(d-b)}
+function assignGeo(gj,pts){const out={};for(const id in pts){const[lat,lon]=pts[id];let best=null,ba=1e18;for(const f of gj.features){if(featHas(f,lon,lat)){const a=f._a??(f._a=bboxArea(f));if(a<ba){ba=a;best=f}}}if(best)out[id]=best}return out}
+function countPts(cs){return typeof cs[0]==='number'?1:cs.reduce((n,c)=>n+countPts(c),0)}
+function thinCoords(cs,k){if(typeof cs[0][0]==='number'){if(cs.length<=12)return cs;const o=cs.filter((_,i)=>i%k===0);if(o[o.length-1]!==cs[cs.length-1])o.push(cs[cs.length-1]);return o.length>=4?o:cs}return cs.map(c=>thinCoords(c,k))}
+function thinAll(as){let n=0;for(const id in as)n+=countPts(as[id].geometry.coordinates);if(n<=25000)return;const k=Math.ceil(n/20000);for(const id in as)as[id]={type:'Feature',properties:{},geometry:{type:as[id].geometry.type,coordinates:thinCoords(as[id].geometry.coordinates,k)}}}
+const GCOL={ok:['#1f6f4f',.6],y:['#d9c12e',.65],part:['#f4a63a',.7],al:['#ff5d5d',.75],na:['#3a4f64',.55]};
+function geoStyle(kind,id){const c=GCOL[kind==='pl'?plCls(id):uaCls(id)];const sel=(kind==='pl'?plSel:uaSel)===id;return{color:sel?'#53d8e8':'#cfe3f2',weight:sel?3:1,dashArray:(kind==='pl'&&curWoj()[0]===id)?'5 4':null,fillColor:c[0],fillOpacity:c[1]}}
+function refreshGeo(){for(const k of['pl','ua']){const g=GEO[k];if(!g)continue;for(const id in g.layers)g.layers[id].setStyle(geoStyle(k,id));for(const id in g.pins)g.pins[id].setStyle(geoStyle(k,id))}}
+function buildGeoMap(divId,as,kind){const el=$(divId);el.style.display='block';const m=L.map(el,{attributionControl:false,minZoom:3,zoomSnap:.25,worldCopyJump:false});const grp=L.featureGroup().addTo(m);const layers={},pins={};
+ for(const id in as){const lab=kind==='pl'?PLG[id][0]:UA[id][0];const ly=L.geoJSON(as[id],{style:()=>geoStyle(kind,id)}).addTo(grp);ly.eachLayer(l=>l.bindTooltip(esc(lab),{permanent:true,direction:'center',className:'rlab'}));ly.on('click',()=>kind==='pl'?selectPl(id):selectUa(id));layers[id]=ly}
+ if(kind==='ua')['м. Київ','м. Севастополь'].forEach(id=>{const g=UA[id];const pin=L.circleMarker([g[3],g[4]],Object.assign({radius:7},geoStyle('ua',id))).addTo(m);pin.bindTooltip(esc(g[0]));pin.on('click',()=>selectUa(id));pins[id]=pin});
+ m.fitBounds(grp.getBounds(),{padding:[4,4]});GEO[kind]={m,layers,pins}}
+async function ensureGeo(){if(!window.L)return;for(const k of['pl','ua'])if(GEO[k])setTimeout(()=>{GEO[k].m.invalidateSize()},60);if(geoTried)return;geoTried=true;
+ try{setSrc('Granice województw','wait','pobieranie…');const gj=await fetchGeo(PLURL);const pts={};WOJ.forEach(w=>pts[w[0]]=[w[2],w[3]]);const as=assignGeo(gj,pts);const n=Object.keys(as).length;if(n<14)throw new Error('dopasowano tylko '+n+' z 16 województw');thinAll(as);buildGeoMap('plGeo',as,'pl');$('plMap').style.display='none';setSrc('Granice województw','ok',n+' z 16')}catch(e){setSrc('Granice województw','err',e.message+' — pokazuję mapę schematyczną')}
+ try{setSrc('Granice obwodów UA','wait','pobieranie…');const gj=await fetchGeo(UAURL);const pts={};Object.entries(UA).forEach(([k,v])=>pts[k]=[v[3],v[4]]);const as=assignGeo(gj,pts);for(const[c,o]of[['м. Київ','Київська область'],['м. Севастополь','Автономна Республіка Крим']])if(as[c]&&as[c]===as[o])delete as[c];const n=Object.keys(as).length;if(n<22)throw new Error('dopasowano tylko '+n+' z 27 obwodów');thinAll(as);buildGeoMap('uaGeo',as,'ua');$('uaMap').style.display='none';setSrc('Granice obwodów UA','ok',n+' z 27')}catch(e){setSrc('Granice obwodów UA','err',e.message+' — pokazuję mapę schematyczną')}}
 /* ---------- alerty cywilne (alerts.in.ua) ---------- */
 const OBL=[['Автономна Республіка Крим','Krym'],['Вінницька область','Winnicki'],['Волинська область','Wołyński'],['Дніпропетровська область','Dniepropietrowski'],['Донецька область','Doniecki'],['Житомирська область','Żytomierski'],['Закарпатська область','Zakarpacki'],['Запорізька область','Zaporoski'],['Івано-Франківська область','Iwanofrankiwski'],['м. Київ','Kijów (miasto)'],['Київська область','Kijowski'],['Кіровоградська область','Kirowohradzki'],['Луганська область','Ługański'],['Львівська область','Lwowski'],['Миколаївська область','Mikołajowski'],['Одеська область','Odeski'],['Полтавська область','Połtawski'],['Рівненська область','Rówieński'],['м. Севастополь','Sewastopol'],['Сумська область','Sumski'],['Тернопільська область','Tarnopolski'],['Харківська область','Charkowski'],['Херсонська область','Chersoński'],['Хмельницька область','Chmielnicki'],['Черкаська область','Czerkaski'],['Чернівецька область','Czerniowiecki'],['Чернігівська область','Czernihowski']];
 const ATYPE={air_raid:'alarm lotniczy',chemical:'zagrożenie chemiczne',radiation:'zagrożenie radiacyjne',nuclear:'zagrożenie nuklearne',urban_fights:'walki w mieście',artillery_shelling:'ostrzał artyleryjski'};
