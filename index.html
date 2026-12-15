@@ -119,6 +119,8 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding
   <h3>Globus 3D · satelity na żywo</h3>
   <canvas id="globe" style="touch-action:none;cursor:grab;background:#04080e"></canvas>
   <div class="chips" style="margin-top:6px"><button id="gAuto" >⏸ Obrót</button><button id="gMe" >🎯 Na mnie</button><button id="gIn" >＋</button><button id="gOut" >－</button><label class="chip"><input type="checkbox" id="gTrack" checked>tor wybranego</label></div>
+  <div class="row" style="margin-top:6px"><label>Satelity <select id="gGrp"></select></label></div>
+  <div class="small" id="gCnt" style="margin-top:6px"></div>
   <div class="muted small" id="gInfo" style="margin-top:6px">Przeciągnij, aby obracać Ziemię; dwa palce lub ＋/－ = przybliżenie. Dotknij satelity, aby zobaczyć jego orbitę. Amber = nad Twoim horyzontem.</div>
  </div>
  <div class="panel">
@@ -294,7 +296,7 @@ const DEMO_TLE=`ISS (ZARYA) [DEMO – stare elementy]
 2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537`;
 
 /* ---------- stan aplikacji ---------- */
-const GROUPS=[['stations','Stacje kosmiczne (ISS…)'],['weather','Meteorologiczne'],['visual','100 najjaśniejszych'],['gps-ops','GPS'],['galileo','Galileo'],['glo-ops','GLONASS'],['beidou','BeiDou'],['amateur','Krótkofalarskie'],['science','Naukowe'],['starlink','Starlink (duży plik)']];
+const GROUPS=[['active','Wszystkie aktywne (~13 000, duży plik)'],['stations','Stacje kosmiczne (ISS…)'],['weather','Meteorologiczne'],['visual','100 najjaśniejszych'],['gps-ops','GPS'],['galileo','Galileo'],['glo-ops','GLONASS'],['beidou','BeiDou'],['amateur','Krótkofalarskie'],['science','Naukowe'],['starlink','Starlink (duży plik)']];
 let obs=store.get('orbit.obs',{lat:52.2297,lon:21.0122,name:'domyślnie: Warszawa'});
 let grp=store.get('orbit.grp','stations');
 let radius=store.get('orbit.rad',10);
@@ -320,7 +322,7 @@ async function loadGroup(force){
  $('mTle').textContent=from+(hasSgp?' · SGP4':' · uproszczony');satMk.forEach(m=>mapLayers.sat&&mapLayers.sat.removeLayer(m));satMk.clear();
  if(sats.length&&sats.length<=80&&sel==null&&from!=='DEMO'){}
  sel=null;$('detail').innerHTML='<h3>Szczegóły satelity</h3><div class="muted">Wybierz satelitę z nieba, mapy lub listy.</div>';if(mapLayers.track)mapLayers.track.clearLayers();
- const old=sats.length&&Date.now()-Math.max(...sats.map(s=>s.epoch))>30*864e5;
+ const old=sats.length&&Date.now()-sats.reduce((m,s)=>Math.max(m,s.epoch),0)>30*864e5;
  if(old)toast('Elementy orbit starsze niż 30 dni – pozycje będą niedokładne');
  tick(true)}
 
@@ -374,12 +376,12 @@ const Globe=(()=>{const c=$('globe');let lon0=21*D2R,lat0=30*D2R,zoom=1,auto=tru
     if(prev&&vis_(q)&&vis_(prev.q)){x.strokeStyle=m<0?'rgba(83,216,232,.28)':'rgba(83,216,232,.9)';x.beginPath();x.moveTo(prev.q.X,prev.q.Y);x.lineTo(q.X,q.Y);x.stroke()}prev={q}}}
   // satelity
   pts=[];const visSet=new Set(vis.map(s=>s.norad));const lab=sats.length<=15;
-  const list=sats.filter(s=>s.ok&&s.g);
+  const list=sats.filter(s=>s.ok&&s.g),big=list.length>1500;
   for(const s of list){const q=P(s.g.lat*D2R,s.g.lon*D2R,1+s.g.alt/REK);if(!vis_(q))continue;const isSel=sel&&sel.norad===s.norad,up=visSet.has(s.norad);pts.push({s,X:q.X,Y:q.Y});
-   x.fillStyle=isSel?'#53d8e8':up?'#f4c66a':'#e7f0f8';x.globalAlpha=q.z<0?.55:1;x.beginPath();x.arc(q.X,q.Y,isSel?5.5:up?3.4:2.4,0,7);x.fill();x.globalAlpha=1;
+   x.fillStyle=isSel?'#53d8e8':up?'#f4c66a':'#e7f0f8';x.globalAlpha=q.z<0?.55:1;if(big&&!isSel&&!up)x.fillRect(q.X-.7,q.Y-.7,1.4,1.4);else{x.beginPath();x.arc(q.X,q.Y,isSel?4:up?2.4:1.6,0,7);x.fill()}x.globalAlpha=1;
    if(isSel){x.strokeStyle='#53d8e8';x.lineWidth=1.3;x.beginPath();x.arc(q.X,q.Y,10,0,7);x.stroke()}
    if(isSel||lab){x.fillStyle='#e7f0f8';x.font='11px system-ui';x.textAlign='left';x.fillText(s.name.slice(0,18),q.X+9,q.Y-8)}}
-  $('gInfo').dataset.n=list.length}
+  $('gInfo').dataset.n=list.length;$('gCnt').textContent='Satelitów na globusie: '+list.length+' · nad Twoim horyzontem: '+vis.length}
  function loop(t){requestAnimationFrame(loop);if(cur!=='sky'||document.hidden)return;const dt=Math.min(100,t-lastT);lastT=t;if(auto&&!ptr.size){lon0-=dt*0.000012*(1/Math.max(.6,zoom))*57.3*D2R*0.55;dirty=true}if(dirty)draw()}
  requestAnimationFrame(loop);
  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});dragMoved=0;if(ptr.size===2){const a=[...ptr.values()];pinch0=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);zoom0=zoom}c.style.cursor='grabbing'});
@@ -473,7 +475,9 @@ function devConn(){const c=navigator.connection||navigator.mozConnection||naviga
 function showTab(t){cur=t;document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.id==='t-'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='map'&&map)setTimeout(()=>{map.invalidateSize();updateMapSats()},50);if(t==='sky'){lastKey='';setTimeout(()=>{drawSky();renderSkyList()},30)}if(t==='alert')ensureGeo();if(t==='sim')Sim.show();else Sim.hide();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 $('grp').innerHTML=GROUPS.map(g=>`<option value="${g[0]}">${g[1]}</option>`).join('');$('grp').value=grp;$('rad').value=String(radius);
-$('grp').onchange=e=>{grp=e.target.value;store.set('orbit.grp',grp);loadGroup(false)};
+$('gGrp').innerHTML=$('grp').innerHTML;$('gGrp').value=grp;
+$('grp').onchange=e=>{grp=e.target.value;$('gGrp').value=grp;store.set('orbit.grp',grp);loadGroup(false)};
+$('gGrp').onchange=e=>{$('grp').value=e.target.value;$('grp').onchange({target:$('grp')})};
 $('rad').onchange=e=>{radius=+e.target.value;store.set('orbit.rad',radius);if(map){mapLayers.ring.setRadius(radius*1000);map.setView([obs.lat,obs.lon],radius>=25?10:radius>=10?11:12)}loadMasts();loadCells()};
 $('setObs').onclick=()=>{if(setObs($('lat').value.replace(',','.'),$('lon').value.replace(',','.'),'ręcznie')){loadMasts();loadCells();tick(true)}};
 $('gps').onclick=()=>{if(!navigator.geolocation){toast('Brak geolokalizacji w tej przeglądarce');return}toast('Pobieram pozycję…');navigator.geolocation.getCurrentPosition(p=>{setObs(p.coords.latitude,p.coords.longitude,'GPS ±'+Math.round(p.coords.accuracy)+' m');loadMasts();loadCells();tick(true)},e=>toast('GPS: '+e.message+' (wymaga HTTPS i zgody)'),{timeout:15000,maximumAge:60000})};
