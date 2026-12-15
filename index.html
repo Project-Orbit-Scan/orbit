@@ -101,7 +101,7 @@ body.gfsb{overflow:hidden}
 </details>
 
 <main>
-<section id="t-map" class="tab active">
+<section id="t-map" class="tab">
  <div class="metrics">
   <div class="metric"><b id="mVis">–</b><span>Satelity nad horyzontem</span></div>
   <div class="metric"><b id="mMasts">–</b><span>Maszty w promieniu</span></div>
@@ -174,7 +174,7 @@ body.gfsb{overflow:hidden}
  </div>
 </section>
 
-<section id="t-alert" class="tab">
+<section id="t-alert" class="tab active">
  <div class="panel">
   <h3>Mapa regionów · Polska, Ukraina i sąsiedzi</h3>
   <div class="chips"><label class="chip"><input type="checkbox" id="tempChip" checked>🌡️ Temperatury (stolice regionów)</label></div>
@@ -260,8 +260,7 @@ body.gfsb{overflow:hidden}
 <footer>ORBIT v0.2 · wyłącznie publiczne dane (CelesTrak, SatNOGS, OpenStreetMap/Overpass, OpenCellID, NOAA SWPC). Aplikacja nie odbiera sygnałów RF i nie lokalizuje urządzeń ani osób. Dane z OSM i OpenCellID są niepełne i mogą być nieaktualne.<div id="visits" class="small" style="margin-top:6px"></div></footer>
 
 <nav>
- <button data-tab="alert"><i>🚨</i>Alerty</button><button data-tab="map" class="on"><i>🗺️</i>Mapa</button><button data-tab="sky"><i>🛰️</i>Niebo</button><button data-tab="tx"><i>📡</i>Nadajniki</button><button data-tab="rad"><i>☀️</i>Radio</button><button data-tab="sim"><i>🧪</i>Symulator</button>
-</nav>
+ <button data-tab="alert" class="on"><i>🚨</i>Alerty</button><button data-tab="sky"><i>🛰️</i>Niebo</button><button data-tab="map"><i>🗺️</i>Mapa</button><button data-tab="tx"><i>📡</i>Nadajniki</button><button data-tab="rad"><i>☀️</i>Radio</button><button data-tab="sim"><i>🧪</i>Symulator</button></nav>
 <div id="toast"></div>
 
 <script>
@@ -690,6 +689,7 @@ function initMap(){if(!window.L){$('mapMsg').textContent='Biblioteka mapy (Leafl
  visitCounter();
  renderPlCarto();renderUaCarto();startAlerts();loadIMGW();loadMeteo();loadTemps();setInterval(()=>{if(!document.hidden){loadIMGW();loadMeteo();loadTemps()}},600000);setInterval(()=>tick(false),1000);
 })();
+showTab('alert');
 </script>
 </body>
 </html>
